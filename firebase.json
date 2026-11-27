@@ -1,0 +1,14 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": ["firebase.json", "**/.*"],
+    "headers": [
+      { "source": "**/*.@(html|js|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  },
+  "functions": {
+    "source": "functions",
+    "predeploy": ["node -e \"require('fs').copyFileSync(process.env.PROJECT_DIR + '/public/plan.js', process.env.RESOURCE_DIR + '/plan.js')\""]
+  },
+  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" }
+}
