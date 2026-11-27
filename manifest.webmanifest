@@ -1,0 +1,16 @@
+{
+  "name": "Gear Up",
+  "short_name": "Gear Up",
+  "description": "Her softball, rugby and track schedule with water, fuel and training reminders.",
+  "start_url": "./#today",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0eb0a8",
+  "theme_color": "#0eb0a8",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
