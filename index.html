@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Gear Up">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
-<link rel="icon" href="icons/icon-192.png" sizes="192x192">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -197,7 +197,9 @@ let ft;function flash(m){msg=m;const el=document.getElementById('sync');if(el)el
 async function bootLive(){
  const V='https://www.gstatic.com/firebasejs/10.12.2/';
  const [app,auth,fs,msgm,fnm]=await Promise.all(['firebase-app','firebase-auth','firebase-firestore','firebase-messaging','firebase-functions'].map(m=>import(V+m+'.js')));
- const fa=app.initializeApp(cfg);
+ // Use this site's own domain for sign-in when it's Firebase Hosting; otherwise (GitHub Pages) use the project's firebaseapp.com handler
+ const own=/\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+ const fa=app.initializeApp({...cfg,authDomain:own?location.hostname:cfg.projectId+'.firebaseapp.com'});
  F={...auth,...fs,...msgm,...fnm,auth:auth.getAuth(fa),db:fs.getFirestore(fa),fa};
  F.getRedirectResult(F.auth).catch(()=>{});
  F.onAuthStateChanged(F.auth,async u=>{
@@ -210,9 +212,13 @@ async function bootLive(){
   setupForeground();checkPush();
  });
 }
-async function signIn(){const p=new F.GoogleAuthProvider();
- try{if(standalone)await F.signInWithRedirect(F.auth,p);else await F.signInWithPopup(F.auth,p)}
- catch(e){if(String(e.code).includes('popup'))await F.signInWithRedirect(F.auth,p);else{alertBox('Sign-in failed: '+(e.code||e.message))}}}
+async function signIn(){const p=new F.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+ const own=/\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+ try{if(standalone&&own)await F.signInWithRedirect(F.auth,p);else await F.signInWithPopup(F.auth,p)}
+ catch(e){const c=String(e.code||'');
+  if(c.includes('popup-blocked'))return F.signInWithRedirect(F.auth,p);
+  if(c.includes('popup-closed')||c.includes('cancelled-popup'))return;
+  alertBox(c.includes('unauthorized-domain')?'Sign-in is blocked for '+location.hostname+'. In Firebase → Authentication → Settings → Authorized domains, add it, then reload.':'Sign-in failed: '+(e.code||e.message))}}
 async function createPlan(){const s=seed();s.members=[user.email.toLowerCase()];s.owner=user.uid;
  const r=F.doc(F.collection(F.db,'athletes'));await F.setDoc(r,s);location.reload()}
 
@@ -250,7 +256,7 @@ async function disablePush(){let id=null;try{id=localStorage.getItem('gameplan-t
 async function testPush(){pushNote='Sending a test…';render();
  try{const r=await F.httpsCallable(F.getFunctions(F.fa),'sendTest')({});pushNote=r.data&&r.data.sent?'Test sent to '+r.data.sent+' device'+(r.data.sent>1?'s':'')+'. It should arrive in a few seconds.':'No devices have reminders turned on yet.'}
  catch(e){pushNote='Test failed: '+(e.message||e.code)}render()}
-function setupForeground(){try{F.onMessage(F.getMessaging(F.fa),async p=>{const d=p.data||{};const r=await getSW();if(r)r.showNotification(d.title||'Gear Up',{body:d.body,tag:d.tag,icon:'icons/icon-192.png',badge:'icons/badge-72.png',data:{url:d.url||'./#today'}})})}catch(e){}}
+function setupForeground(){try{F.onMessage(F.getMessaging(F.fa),async p=>{const d=p.data||{};const r=await getSW();if(r)r.showNotification(d.title||'Gear Up',{body:d.body,tag:d.tag,icon:'icon-192.png',badge:'badge-72.png',data:{url:d.url||'./#today'}})})}catch(e){}}
 
 /* ---------- view state ---------- */
 let TODAY=ymd(new Date());

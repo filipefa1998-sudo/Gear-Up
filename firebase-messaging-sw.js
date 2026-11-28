@@ -1,6 +1,6 @@
 // Gear Up service worker: shows push reminders and keeps the app shell available offline.
-const SHELL = 'gearup-v2';
-const FILES = ['./', 'index.html', 'plan.js', 'firebase-config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-72.png', 'icons/favicon-32.png', 'fuel.js'];
+const SHELL = 'gearup-v3';
+const FILES = ['./', 'index.html', 'plan.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'badge-72.png', 'favicon-32.png', 'fuel.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -29,7 +29,7 @@ try {
       const d = p.data || {};
       return self.registration.showNotification(d.title || 'Gear Up', {
         body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag,
-        icon: 'icons/icon-192.png', badge: 'icons/badge-72.png',
+        icon: 'icon-192.png', badge: 'badge-72.png',
         data: { url: d.url || './#today' },
       });
     });
