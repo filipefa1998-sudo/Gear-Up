@@ -16,7 +16,7 @@ gear-up/
 │  ├─ firebase-config.js       ← PASTE YOUR KEYS HERE
 │  ├─ firebase-messaging-sw.js push + offline worker
 │  ├─ manifest.webmanifest     home-screen install info
-│  └─ icons/                   app icons (1024 master, 512, 192, 180 Apple, maskable, favicons, badge)
+│  └─ icon-*.png, apple-touch-icon.png, favicon*, badge-72.png   app icons (kept flat — no subfolder)
 ├─ functions/                  ← the reminder sender
 │  ├─ index.js
 │  ├─ plan.js                  copied from public/ automatically on deploy
@@ -42,7 +42,9 @@ gear-up/
 
 ## Step 2 — Put it on GitHub
 
-**Option A, no command line:** github.com → **New repository** → name `gear-up` → Private → Create. Click **uploading an existing file**, drag in everything *inside* the `gear-up` folder (including `.gitignore`, `.firebaserc`), then **Commit changes**.
+**GitHub Pages (no command line):** in your repo → **Add file → Upload files** → drag in **everything inside `public/`** (it's all flat — no folders). Commit. Settings → Pages → Deploy from branch `main` / root.
+Then in Firebase → **Authentication → Settings → Authorized domains → Add domain** → `YOUR-USERNAME.github.io`.
+Keep the full `gear-up` folder on your computer for `firebase deploy` (the reminder function and database rules).
 
 **Option B, terminal:**
 ```bash
