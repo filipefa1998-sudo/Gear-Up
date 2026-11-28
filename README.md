@@ -12,6 +12,7 @@ gear-up/
 ├─ public/                     ← the app (what people open)
 │  ├─ index.html               app screens
 │  ├─ plan.js                  reminder + training engine (edit times/wording here)
+│  ├─ fuel.js                  Fuel Shop content: timing rules, sport guide, Week 1 plan, recipes, shopping list
 │  ├─ firebase-config.js       ← PASTE YOUR KEYS HERE
 │  ├─ firebase-messaging-sw.js push + offline worker
 │  ├─ manifest.webmanifest     home-screen install info
@@ -81,9 +82,9 @@ Changes to `functions/` or `firestore.rules` still need `firebase deploy --only 
 
 **Your phone first**
 1. Open the Hosting URL → **Sign in with Google** → **Start her Gear Up**.
-2. **Setup → Athlete:** her name, water goal, rest day. **Setup → Family:** add her Google email (and your wife's).
+2. **Setup → Athlete:** her name, water goal, rest day. **Setup → Family:** add her Google email and mom's. Everyone listed sees the same calendar, workouts, meal plan, Fuel Shop, shopping list and check-ins, live.
 3. **Setup → Remove sample events**, then add her real practices (**Repeat weekly** for regular ones).
-4. Turn on reminders → choose **Parent** (you'll get only the heads-up, gear and night-before alerts).
+4. Turn on reminders → choose **Parent — every reminder** (same alerts she gets) or **Parent — events, gear, night-before** (lighter).
 
 **Her iPhone** (iOS 16.4+)
 1. Open the link in **Safari** → **Share** → **Add to Home Screen** → **Add**.
@@ -95,23 +96,39 @@ Changes to `functions/` or `firestore.rules` still need `firebase deploy --only 
 
 ---
 
+## Fuel tab (Fuel Shop)
+
+| Section | What it does | Shared? |
+|---|---|---|
+| Today | Her fuel + water timeline worked back from each start time, the **break planner** (slide to the minutes before the next warmup), fuel-by-sport guide, and the timing rules | ✓ |
+| Meal plan | Breakfast, lunch, what to pack, family dinner for each weekday. **Load Week 1 plan** fills her multisport week | ✓ |
+| Fuel Shop | Pantry/fridge/cooler stock by job (meals, before, during, recovery, hydration). Star = her pick, box = in the house | ✓ |
+| Shopping | Week 1 list for three plus anything you add. Whoever's at the store checks it off | ✓ |
+| Recipes | All Week 1 dinners, breakfasts and packables | — |
+| Check-ins | Her 3-tap post-session check-ins (energy, stomach, what she ate) and the parent watch list | ✓ |
+
+Workouts: **Train → Schedule a lift or speed day** (or pick *Workout* when adding an event) puts weights and speed sessions on the shared calendar. Double-session days automatically get a between-sessions fuel reminder sized to the gap.
+
 ## What sends when
 
 | Reminder | When |
 |---|---|
 | Wake-up water | 7:00 am (earlier on early-event days) |
-| Game-day breakfast | 7:30 am on game days with an afternoon start |
-| Pre-event meal | 3 hrs before |
+| Game-day breakfast | 7:30 am on game days that start after 2 pm |
+| Morning-event breakfast | 2½–3 hrs before a start before noon |
+| Main meal | 3½ hrs before an afternoon/evening start |
 | Drink 16 oz | 2 hrs before |
 | Pack the bag (that sport's gear) | 75 min before |
-| Top-off snack | 1 hr before |
+| Carb top-up | 90 min before (pre-lift snack for weights, light bite before speed) |
+| Between sessions | Right after the first session when the next starts within 3 hrs — sized to the break |
 | Heads-up | 30 min before |
 | Drink 8 oz | 15 min before |
-| Rehydrate 16–24 oz | 15 min after |
-| Recovery fuel | 30 min after |
+| Rehydrate 16–24 oz | 10 min after |
+| Recovery (carbs + protein + fluids) | 30 min after the last session |
+| Pre-game dinner | 6 pm the night before a game |
 | Cool-down stretch | 1 hr after a practice |
 | Training session | 4:00 pm on days with no event |
-| Night before a game | 9:30 pm |
+| Pack tonight | 9 pm before any session day (bigger list for doubles/tournaments) |
 | Water check (only if she's behind) | 11 am, 2 pm, 5 pm, 7:30 pm |
 
 Anything she checks off before its time won't send. Each kind can be turned off under **Setup → Which reminders**.
@@ -121,7 +138,8 @@ Anything she checks off before its time won't send. Each kind can be turned off 
 | Change | Edit | Deploy |
 |---|---|---|
 | Colors, layout, wording on screens | `public/index.html` | push to GitHub (or `firebase deploy --only hosting`) |
-| Reminder times/text, workouts, gear lists | `public/plan.js` | `firebase deploy` (updates app **and** reminders) |
+| Reminder times/text, workouts, gear lists | `public/plan.js` |
+| Fuel Shop content, Week 1 plan, recipes, shopping list | `public/fuel.js` | push to GitHub | `firebase deploy` (updates app **and** reminders) |
 | Reminder sender | `functions/index.js` | `firebase deploy --only functions` |
 | Who can read data | `firestore.rules` | `firebase deploy --only firestore` |
 

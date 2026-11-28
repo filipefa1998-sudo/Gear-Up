@@ -6,15 +6,17 @@ export const SPORTS = {
   softball: { name: 'Softball', color: 'var(--sb)' },
   rugby:    { name: 'Rugby',    color: 'var(--rg)' },
   track:    { name: 'Track',    color: 'var(--tr)' },
+  training: { name: 'Workout',  color: 'var(--cool)' },
   other:    { name: 'Other',    color: 'var(--ot)' },
 };
-export const TYPES = ['Practice', 'Game', 'Meet', 'Tournament', 'Tryout', 'Team event'];
+export const TYPES = ['Practice', 'Game', 'Meet', 'Tournament', 'Tryout', 'Weights', 'Speed', 'Team event'];
 export const COMP = ['Game', 'Meet', 'Tournament', 'Tryout'];
 
 export const GEAR = {
   softball: ['Glove', 'Bat', 'Helmet', 'Cleats', 'Batting gloves', 'Sliding shorts', 'Uniform + belt', 'Sunglasses', 'Water jug'],
   rugby:    ['Mouthguard', 'Boots', 'Socks + shorts', 'Scrum cap', 'Tape', 'Warm layer', 'Water jug'],
   track:    ['Spikes + spike key', 'Trainers', 'Warm-ups', 'Hip number / bib', 'Safety pins', 'Recovery snack', 'Water jug'],
+  training: ['Trainers', 'Water bottle', 'Towel', 'Snack for after'],
   other:    ['Shoes', 'Water jug', 'Snack'],
 };
 
@@ -96,10 +98,14 @@ export const fmt = m => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m
 /* ---------- plan engine ---------- */
 export const evOn = (S, d) => (S.events || []).filter(e => e.date === d).sort((a, b) => mins(a.start) - mins(b.start));
 
+export const WORKOUT_TYPES = ['Weights', 'Speed'];
+const isWorkout = e => e.sport === 'training' || WORKOUT_TYPES.includes(e.type);
+
 export function dayKind(S, d) {
   const ev = evOn(S, d);
   if (ev.some(e => COMP.includes(e.type))) return 'game';
-  if (ev.length) return 'practice';
+  if (ev.some(e => !isWorkout(e))) return 'practice';
+  if (ev.length) return 'workout';
   if (dow(d) === Number(S.rest ?? 0)) return 'rest';
   return 'off';
 }
@@ -118,49 +124,108 @@ export function goal(S, d) {
 const sportName = s => (SPORTS[s] || SPORTS.other).name;
 const gearFor = s => GEAR[s] || GEAR.other;
 
+// Fuel Shop rules (work backward from each start time)
+const PRE = { rugby: 'chicken and rice with fruit', softball: 'a turkey wrap with fruit and crackers', track: 'a familiar meal that sits well', other: 'a carb-rich meal with some protein' };
+const DURING = {
+  rugby: 'Water at breaks; quick carbs + sports drink if it’s long, hot or back-to-back',
+  softball: 'Drink at inning changes; easy carbs in the bag',
+  track: 'Plan around each warmup; banana, applesauce or pretzels for later events',
+  training: 'Water', other: 'Water at breaks',
+};
+const AFTER = {
+  rugby: 'beef-and-rice bowl, chicken burrito or turkey pasta',
+  softball: 'turkey sandwich + fruit on the ride home, or quesadillas if dinner is ready',
+  track: 'yogurt-and-banana smoothie, turkey pasta or a chicken-and-rice bowl',
+  training: 'dinner with carbs + protein — rice bowl, burrito or pasta with meat sauce',
+  other: 'turkey sandwich, yogurt + cereal, or chocolate milk',
+};
+export function breakFood(gap) {
+  if (gap < 45) return ['Quick turnaround', 'Water + a small easy carb: applesauce, pretzels or banana.'];
+  if (gap < 90) return ['Snack break', 'Bigger carb snack + a little protein: half turkey sandwich with fruit, or bagel + yogurt.'];
+  if (gap < 180) return ['Light-meal break', 'Light meal: turkey wrap, chicken and rice, or pasta with lean meat.'];
+  return ['Meal break', 'Normal meal + fluids.'];
+}
+
 // Every item on the day's board. Items with `push` also become notifications.
 export function plan(S, d) {
-  const out = [], ev = evOn(S, d), k = dayKind(S, d), tomorrow = dayKind(S, addD(d, 1));
+  const out = [], ev = evOn(S, d), k = dayKind(S, d);
+  const tmr = evOn(S, addD(d, 1)), tk = dayKind(S, addD(d, 1));
   const P = (t, o) => out.push({ t: Math.max(300, t), ...o });
   const first = ev.length ? mins(ev[0].start) : 900;
+  const meal = (S.meals || {})[dow(d)] || {};
 
-  P(Math.min(420, first - 200), { ic: 'water', cat: 'water', key: 'wake', title: 'Wake-up water', sub: '8–16 oz before breakfast',
+  P(Math.min(420, first - 180), { ic: 'water', cat: 'water', key: 'wake', title: 'Wake-up water', sub: '8–16 oz before breakfast',
     push: 'Start the day with 8–16 oz of water.' });
-  if (k === 'game' && first >= 720) P(450, { ic: 'fuel', cat: 'fuel', key: 'bfast', title: 'Game-day breakfast',
-    sub: 'Carbs + protein: ' + ((S.meals || {})[dow(d)]?.b || TPL.game.b), push: 'Game day — eat a real breakfast: carbs + protein.' });
+  if (ev.length && first < 480) P(first - 50, { ic: 'fuel', cat: 'fuel', key: 'early', title: 'Early session: small bite',
+    sub: 'Toast or a banana if that’s all she can eat — full breakfast after (overnight oats + eggs)',
+    push: 'Early session — grab toast or a banana now. Full breakfast after.' });
+  else if (k === 'game' && first >= 840) P(450, { ic: 'fuel', cat: 'fuel', key: 'bfast', title: 'Game-day breakfast',
+    sub: 'Start fueling at breakfast: ' + (meal.b || 'oatmeal, banana and eggs'), push: 'Game day starts at breakfast — eat a real one: carbs + protein.' });
 
-  for (const e of ev) {
-    const s = mins(e.start), en = s + Number(e.dur || 60), sport = e.sport || 'other';
+  let prevEnd = null;
+  ev.forEach((e, i) => {
+    const s = mins(e.start), en = s + Number(e.dur || 60), sport = e.sport || 'other', wk = isWorkout(e);
     const where = e.loc ? ' · ' + e.loc : '';
-    P(s - 180, { ic: 'fuel', cat: 'fuel', key: 'm3' + e.id, title: 'Pre-event meal', sub: 'Full meal 3 hrs out — carbs, lean protein, easy on grease',
-      push: `${e.title} at ${fmt(s)}. Time for a full meal: carbs + lean protein.` });
-    P(s - 120, { ic: 'water', cat: 'water', key: 'w2' + e.id, title: 'Drink 16 oz', sub: '2 hrs before ' + e.title,
-      push: `2 hours to ${e.title}. Drink 16 oz of water now.` });
-    P(s - 75, { ic: 'gear', cat: 'gear', key: 'g' + e.id, title: 'Pack the bag', sub: gearFor(sport).slice(0, 4).join(' · ') + '…', ev: e.id,
+    const gap = prevEnd == null ? null : s - prevEnd, tight = gap != null && gap < 180;
+    const ok = t => prevEnd == null || t >= prevEnd + 10;
+    if (tight) {
+      const [lab, food] = breakFood(gap);
+      P(prevEnd + 5, { ic: 'fuel', cat: 'fuel', key: 'bt' + e.id, title: 'Between sessions · ' + lab, sub: gap + ' min until ' + e.title + '. ' + food,
+        push: `${gap} min until ${e.title}. ${food}` });
+    }
+    if (!wk) {
+      if (!tight && s >= 480 && s < 720) P(Math.max(330, s - 165), { ic: 'fuel', cat: 'fuel', key: 'm3' + e.id, title: 'Breakfast (2½–3 hrs out)',
+        sub: 'Familiar and carb-rich: oatmeal, banana and eggs or yogurt. Smaller is fine — bring applesauce for closer to warmups',
+        push: `${e.title} at ${fmt(s)}. Breakfast now: oatmeal, banana and eggs or yogurt.` });
+      else if (!tight && s >= 720 && ok(s - 210)) P(s - 210, { ic: 'fuel', cat: 'fuel', key: 'm3' + e.id, title: 'Main meal (3–4 hrs out)',
+        sub: 'Carb-rich, moderate protein, easy on grease — try ' + (PRE[sport] || PRE.other),
+        push: `${e.title} at ${fmt(s)}. Main meal now: carbs + some protein, like ${PRE[sport] || PRE.other}.` });
+      if (ok(s - 120)) P(s - 120, { ic: 'water', cat: 'water', key: 'w2' + e.id, title: 'Drink 16 oz', sub: '2 hrs before ' + e.title,
+        push: `2 hours to ${e.title}. Drink 16 oz of water now.` });
+      if (!tight && s >= 480 && ok(s - 90)) P(s - 90, { ic: 'fuel', cat: 'fuel', key: 'sn' + e.id, title: 'Carb top-up',
+        sub: 'If lunch was early or it’ll be hard: bagel with jam, banana, or pretzels + applesauce',
+        push: 'Carb top-up time if lunch was early: bagel with jam, banana, or pretzels + applesauce.' });
+    } else if (e.type === 'Speed') {
+      if (!tight && ok(s - 45)) P(s - 45, { ic: 'fuel', cat: 'fuel', key: 'sn' + e.id, title: 'Light bite if hungry',
+        sub: 'Applesauce or toast with jam — keep it small before sprints', push: 'Speed work soon. Hungry? Applesauce or toast with jam — keep it small.' });
+    } else if (!tight && ok(s - 90)) P(s - 90, { ic: 'fuel', cat: 'fuel', key: 'sn' + e.id, title: 'Pre-lift snack',
+      sub: 'If lunch was a few hours ago: yogurt + cereal or a turkey sandwich', push: 'Lifting soon. If lunch was a while ago: yogurt + cereal or a turkey sandwich.' });
+    const prevE = ev[i - 1];
+    if (ok(s - 75) && !(tight && prevE && prevE.sport === e.sport)) P(s - 75, { ic: 'gear', cat: 'gear', key: 'g' + e.id, title: 'Pack the bag', sub: gearFor(sport).slice(0, 4).join(' · ') + '…', ev: e.id,
       push: `Pack for ${sportName(sport)}: ${gearFor(sport).join(', ')}.` });
-    P(s - 60, { ic: 'fuel', cat: 'fuel', key: 'sn' + e.id, title: 'Top-off snack', sub: 'Fruit, pretzels or a granola bar',
-      push: 'Grab a light snack: banana, pretzels or a granola bar.' });
-    P(s - 30, { ic: 'ev', cat: 'event', key: 'h' + e.id, title: 'Heads-up', sub: e.title + ' in 30 minutes' + where, quiet: true,
+    if (!(tight && gap < 45)) P(s - 30, { ic: 'ev', cat: 'event', key: 'h' + e.id, title: 'Heads-up', sub: e.title + ' in 30 minutes' + where,
       push: `${e.title} in 30 minutes${where}.` });
-    P(s - 15, { ic: 'water', cat: 'water', key: 'w0' + e.id, title: 'Drink 8 oz', sub: 'Then sips during: 4–8 oz every 15–20 min',
-      push: 'Drink 8 oz now, then sip every 15–20 minutes while you play.' });
-    P(s, { ic: 'ev', sport, key: 'e' + e.id, title: e.title, sub: `${e.type} · ${fmt(s)}–${fmt(en)}${where}`, event: true });
-    P(en + 15, { ic: 'water', cat: 'water', key: 'wa' + e.id, title: 'Rehydrate 16–24 oz', sub: 'Water; sports drink if it ran long or hot',
+    P(s - 15, { ic: 'water', cat: 'water', key: 'w0' + e.id, title: 'Drink 8 oz', sub: 'Then sip at every break',
+      push: 'Drink 8 oz now, then sip at every break.' });
+    P(s, { ic: 'ev', sport, key: 'e' + e.id, title: e.title, sub: `${e.type} · ${fmt(s)}–${fmt(en)}${where}`, note: 'During: ' + (DURING[sport] || DURING.other), event: true });
+    const next = ev[i + 1], nextGap = next ? mins(next.start) - en : null;
+    P(en + 10, { ic: 'water', cat: 'water', key: 'wa' + e.id, title: 'Rehydrate 16–24 oz', sub: 'Water; sports drink if it ran long or hot',
       push: 'Nice work. Rehydrate now: 16–24 oz.' });
-    P(en + 30, { ic: 'fuel', cat: 'fuel', key: 'r' + e.id, title: 'Recovery fuel', sub: 'Protein + carbs within an hour: chocolate milk, turkey wrap',
-      push: 'Recovery fuel: protein + carbs within the hour (chocolate milk works).' });
-    if (e.type === 'Practice') P(en + 60, { ic: 'train', cat: 'train', key: 'cd' + e.id, title: 'Cool-down stretch', sub: '10 min from the stretch list',
+    if (!(next && nextGap < 180)) P(en + 30, { ic: 'fuel', cat: 'fuel', key: 'r' + e.id, title: 'Recovery: carbs + protein + fluids',
+      sub: 'Within 30–60 min: ' + (AFTER[sport] || AFTER.other) + '. Packed snack if dinner is late.',
+      push: `Recovery window: carbs + protein + fluids — ${AFTER[sport] || AFTER.other}.` });
+    if (e.type === 'Practice' && !wk && !(next && nextGap < 120)) P(en + 60, { ic: 'train', cat: 'train', key: 'cd' + e.id, title: 'Cool-down stretch', sub: '10 min from the stretch list',
       push: '10-minute cool-down stretch — hips, hamstrings, calves.' });
-  }
+    prevEnd = en;
+  });
 
   const w = offWorkout(S, d);
   if (w) P(960, { ic: 'train', cat: 'train', key: 'wo', kind: w, title: LIB[w].name + ' session',
-    sub: (tomorrow === 'game' ? 'Light day — game tomorrow. ' : '') + LIB[w].items.length + ' moves · see Train',
-    push: (tomorrow === 'game' ? 'Light day before the game: ' : 'Training day: ') + LIB[w].name.toLowerCase() + ' session. Open Train for the list.' });
-  if (k === 'rest') P(960, { ic: 'sleep', key: 'rest', title: 'Rest day', sub: 'Walk, stretch lightly, recharge' });
-  if (tomorrow === 'game') P(1290, { ic: 'sleep', cat: 'night', key: 'night', title: 'Early lights-out', sub: 'Game tomorrow — lay out uniform and gear tonight',
-    push: 'Game tomorrow. Lay out your uniform and gear, and get to bed early.' });
-
+    sub: (tk === 'game' ? 'Light day — game tomorrow. ' : '') + LIB[w].items.length + ' moves · see Train',
+    push: (tk === 'game' ? 'Light day before the game: ' : 'Training day: ') + LIB[w].name.toLowerCase() + ' session. Open Train for the list.' });
+  if (k === 'rest') P(960, { ic: 'sleep', key: 'rest', title: 'Rest day', sub: 'Regular meals and fluids — rest days still need real food' });
+  const last = ev[ev.length - 1], lastEnd = last ? mins(last.start) + Number(last.dur || 60) : 0;
+  const rec = last && out.find(o => o.key === 'r' + last.id);
+  if (tk === 'game' && rec && lastEnd >= 1020) Object.assign(rec, { title: 'Recovery dinner — game tomorrow',
+    sub: 'Carbs + protein + produce: pasta with meat sauce, chicken and rice, or a burrito bowl', push: 'Game tomorrow — recovery dinner tonight: a big carb, protein and veggies.' });
+  else if (tk === 'game') P(1080, { ic: 'fuel', cat: 'fuel', key: 'pgd', title: 'Pre-game dinner', sub: 'Familiar meal: big carb, protein, produce — spaghetti with meat sauce, or chicken and rice',
+    push: 'Game tomorrow — dinner tonight: a familiar meal with a big carb, protein and veggies.' });
+  if (tmr.length) {
+    const big = tmr.length > 1 || tmr.some(e => e.type === 'Tournament' || e.type === 'Meet');
+    const what = big ? 'Easy carb, a real meal, a recovery backup and refill water' : 'One pre-training option + water';
+    P(1260, { ic: 'gear', cat: 'night', key: 'night', title: 'Pack tonight', sub: what + (tk === 'game' ? ' · game tomorrow — lights out early' : ''),
+      push: `Pack tonight for tomorrow: ${what.toLowerCase()}.` + (tk === 'game' ? ' Game day — get to bed early.' : '') });
+  }
   return out.sort((a, b) => a.t - b.t);
 }
 
