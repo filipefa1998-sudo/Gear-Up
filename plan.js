@@ -8,7 +8,11 @@ export const SPORTS = {
   track:    { name: 'Track',    color: 'var(--tr)' },
   training: { name: 'Workout',  color: 'var(--cool)' },
   other:    { name: 'Other',    color: 'var(--ot)' },
+  personal: { name: 'Personal', color: 'var(--pe)' },
 };
+// Her own life: these show on the calendar and Today with a heads-up, but never trigger water, fuel or gear prompts.
+export const PERSONAL_TYPES = ['School', 'Work', 'Church', 'Appointment', 'Study', 'Hangout', 'Family', 'Birthday', 'Other'];
+export const isPersonal = e => !!e && e.sport === 'personal';
 export const TYPES = ['Practice', 'Game', 'Meet', 'Tournament', 'Tryout', 'Weights', 'Speed', 'Team event'];
 export const COMP = ['Game', 'Meet', 'Tournament', 'Tryout'];
 
@@ -22,7 +26,7 @@ export const GEAR = {
 
 export const LIB = {
   strength: {
-    name: 'Strength', color: 'var(--tr)',
+    name: 'Strength', short: 'Lift', color: 'var(--tr)',
     note: 'Light enough to keep perfect form on every rep. Stop 2 reps before failure. Add weight only when every set feels smooth.',
     items: [
       ['Goblet squat', '3 × 8', 'Dumbbell at chest, knees track over toes'],
@@ -36,7 +40,7 @@ export const LIB = {
     ],
   },
   speed: {
-    name: 'Speed', color: 'var(--sb)',
+    name: 'Speed', short: 'Speed', color: 'var(--sb)',
     note: 'Full rest between reps (60–90 s). Speed work is about quality, not getting tired — stop when reps get slower.',
     items: [
       ['Dynamic warm-up', '8 min', 'Jog, leg swings, walking lunges, high knees, butt kicks'],
@@ -50,7 +54,7 @@ export const LIB = {
     ],
   },
   mobility: {
-    name: 'Stretch + mobility', color: 'var(--rg)',
+    name: 'Stretch + mobility', short: 'Stretch', color: 'var(--rg)',
     note: 'Slow breathing, no bouncing. Great on light days, after practice, or the night before a game.',
     items: [
       ["World's greatest stretch", '5 each side', 'Lunge, elbow to instep, rotate up'],
@@ -64,8 +68,38 @@ export const LIB = {
     ],
   },
 };
-// Off-day rotation by weekday (0 = Sunday)
-export const WEEK = { 1: 'strength', 2: 'speed', 3: 'mobility', 4: 'strength', 5: 'speed', 6: 'mobility', 0: 'mobility' };
+LIB.conditioning = {
+  name: 'Conditioning', short: 'Cardio', color: 'var(--ac)',
+  note: 'Builds her engine for rugby and track without pounding her legs. Work hard with good form, rest as listed, and finish feeling like she could do one more round.',
+  items: [
+    ['Dynamic warm-up', '8 min', 'Jog, skips, leg swings, walking lunges'],
+    ['Jump rope', '4 × 45 s', 'Light and quick on the balls of the feet; 30 s rest'],
+    ['Shuttle runs (25 m out and back)', '6 reps', 'Walk back to the line; 45 s rest'],
+    ['Tempo runs', '6 × 100 m', 'About 70% effort; walk back between reps'],
+    ['Bear crawl', '3 × 15 m', 'Knees an inch off the ground, back flat'],
+    ['Broad jumps', '3 × 5', 'Land soft and quiet; reset between jumps'],
+    ['Plank shoulder taps', '2 × 20', 'Hips stay still'],
+    ['Cool-down walk + stretch', '5 min', 'Calves, hips, hamstrings'],
+  ],
+};
+// Weekly training plans by weekday (0 = Sunday). 'rest' = full rest day.
+// Off-season: build strength, speed and fitness before the season starts.
+export const OFF_WEEK = { 1: 'strength', 2: 'speed', 3: 'conditioning', 4: 'strength', 5: 'speed', 6: 'mobility', 0: 'rest' };
+// In-season: games and practices carry the load, so off days stay lighter.
+export const IN_WEEK = { 1: 'strength', 2: 'mobility', 3: 'speed', 4: 'mobility', 5: 'strength', 6: 'mobility', 0: 'rest' };
+export const WEEK = OFF_WEEK;
+export const DAY_KINDS = ['strength', 'speed', 'conditioning', 'mobility', 'rest'];
+// Her week: what she saved under Train → Customize, otherwise the off-season plan.
+export function weekPlan(S) {
+  if (S.week) return S.week;
+  const w = { ...OFF_WEEK }, r = Number(S.rest ?? 0);
+  for (const k of Object.keys(w)) if (w[k] === 'rest') w[k] = 'mobility';
+  w[r] = 'rest';
+  return w;
+}
+// One date changed by hand (Train → tap a day) wins over her usual week.
+export const dayPlanKind = (S, d) => (S.dayx || {})[d] || weekPlan(S)[dow(d)];
+export const workoutTime = (S, d) => mins((S.wtime || {})[dow(d)] || '16:00');
 
 export const TPL = {
   game:  { b: 'Oatmeal with banana + eggs', l: 'Turkey sandwich, fruit, pretzels', d: 'Chicken, rice, veggies', s: 'Granola bar, orange slices, chocolate milk after' },
@@ -81,6 +115,7 @@ export const NOTIF_CATS = {
   fuel:  'Meal + snack timing',
   gear:  'Pack-the-bag checks',
   event: '30-minute heads-up',
+  personal: 'Personal events — 30-minute heads-up',
   train: 'Training-day session',
   night: 'Night before a game',
   pace:  'Behind on water check-ins',
@@ -97,27 +132,32 @@ export const fmt = m => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m
 
 /* ---------- plan engine ---------- */
 export const evOn = (S, d) => (S.events || []).filter(e => e.date === d).sort((a, b) => mins(a.start) - mins(b.start));
+// Practices, games and workouts only — personal events never change her fuel or training plan.
+export const sportOn = (S, d) => evOn(S, d).filter(e => !isPersonal(e));
 
 export const WORKOUT_TYPES = ['Weights', 'Speed'];
 const isWorkout = e => e.sport === 'training' || WORKOUT_TYPES.includes(e.type);
 
 export function dayKind(S, d) {
-  const ev = evOn(S, d);
+  const ev = sportOn(S, d);
   if (ev.some(e => COMP.includes(e.type))) return 'game';
   if (ev.some(e => !isWorkout(e))) return 'practice';
   if (ev.length) return 'workout';
-  if (dow(d) === Number(S.rest ?? 0)) return 'rest';
+  if (dayPlanKind(S, d) === 'rest') return 'rest';
   return 'off';
 }
 
 export function offWorkout(S, d) {
   if (dayKind(S, d) !== 'off') return null;
+  const set = (S.dayx || {})[d];
+  if (set) return LIB[set] ? set : 'mobility';
   if (dayKind(S, addD(d, 1)) === 'game') return 'mobility';
-  return WEEK[dow(d)];
+  const w = weekPlan(S)[dow(d)];
+  return LIB[w] ? w : 'mobility';
 }
 
 export function goal(S, d) {
-  const act = evOn(S, d).reduce((a, e) => a + Number(e.dur || 0), 0);
+  const act = sportOn(S, d).reduce((a, e) => a + Number(e.dur || 0), 0);
   return Number(S.water || 80) + Math.round(act / 30) * 8;
 }
 
@@ -148,8 +188,8 @@ export function breakFood(gap) {
 
 // Every item on the day's board. Items with `push` also become notifications.
 export function plan(S, d) {
-  const out = [], ev = evOn(S, d), k = dayKind(S, d);
-  const tmr = evOn(S, addD(d, 1)), tk = dayKind(S, addD(d, 1));
+  const out = [], ev = sportOn(S, d), pv = evOn(S, d).filter(isPersonal), k = dayKind(S, d);
+  const tmr = sportOn(S, addD(d, 1)), tk = dayKind(S, addD(d, 1));
   const P = (t, o) => out.push({ t: Math.max(300, t), ...o });
   const first = ev.length ? mins(ev[0].start) : 900;
   const meal = (S.meals || {})[dow(d)] || {};
@@ -197,7 +237,7 @@ export function plan(S, d) {
       push: `${e.title} in 30 minutes${where}.` });
     P(s - 15, { ic: 'water', cat: 'water', key: 'w0' + e.id, title: 'Drink 8 oz', sub: 'Then sip at every break',
       push: 'Drink 8 oz now, then sip at every break.' });
-    P(s, { ic: 'ev', sport, key: 'e' + e.id, title: e.title, sub: `${e.type} · ${fmt(s)}–${fmt(en)}${where}`, note: 'During: ' + (DURING[sport] || DURING.other), event: true });
+    P(s, { ic: 'ev', sport, id: e.id, key: 'e' + e.id, title: e.title, sub: `${e.type} · ${fmt(s)}–${fmt(en)}${where}`, note: 'During: ' + (DURING[sport] || DURING.other), event: true });
     const next = ev[i + 1], nextGap = next ? mins(next.start) - en : null;
     P(en + 10, { ic: 'water', cat: 'water', key: 'wa' + e.id, title: 'Rehydrate 16–24 oz', sub: 'Water; sports drink if it ran long or hot',
       push: 'Nice work. Rehydrate now: 16–24 oz.' });
@@ -209,11 +249,19 @@ export function plan(S, d) {
     prevEnd = en;
   });
 
+  pv.forEach(e => {
+    const s = mins(e.start), en = s + Number(e.dur || 60), where = e.loc ? ' · ' + e.loc : '';
+    P(s - 30, { ic: 'ev', cat: 'personal', key: 'h' + e.id, title: 'Heads-up', sub: e.title + ' in 30 minutes' + where,
+      push: `${e.title} in 30 minutes${where}.` });
+    P(s, { ic: 'ev', sport: 'personal', id: e.id, key: 'e' + e.id, title: e.title, sub: `${e.type} · ${fmt(s)}–${fmt(en)}${where}`,
+      note: e.notes || '', event: true });
+  });
+
   const w = offWorkout(S, d);
-  if (w) P(960, { ic: 'train', cat: 'train', key: 'wo', kind: w, title: LIB[w].name + ' session',
+  if (w) P(workoutTime(S, d), { ic: 'train', cat: 'train', key: 'wo', kind: w, title: LIB[w].name + ' session',
     sub: (tk === 'game' ? 'Light day — game tomorrow. ' : '') + LIB[w].items.length + ' moves · see Train',
     push: (tk === 'game' ? 'Light day before the game: ' : 'Training day: ') + LIB[w].name.toLowerCase() + ' session. Open Train for the list.' });
-  if (k === 'rest') P(960, { ic: 'sleep', key: 'rest', title: 'Rest day', sub: 'Regular meals and fluids — rest days still need real food' });
+  if (k === 'rest') P(workoutTime(S, d), { ic: 'sleep', key: 'rest', title: 'Rest day', sub: 'Regular meals and fluids — rest days still need real food' });
   const last = ev[ev.length - 1], lastEnd = last ? mins(last.start) + Number(last.dur || 60) : 0;
   const rec = last && out.find(o => o.key === 'r' + last.id);
   if (tk === 'game' && rec && lastEnd >= 1020) Object.assign(rec, { title: 'Recovery dinner — game tomorrow',
