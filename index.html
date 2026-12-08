@@ -113,10 +113,17 @@ ul.tips{padding-left:18px;margin:4px 0}ul.tips li{margin:6px 0}
 .range{width:100%;accent-color:var(--ac);height:36px}
 .help{width:34px;height:34px;border-radius:50%;border:2px solid var(--neon);background:rgb(0 0 0/.15);color:var(--neon);font-weight:700;font-size:17px;position:relative}
 .sheet.tour{animation:none}
+.seg.kinds button.pe{border-color:color-mix(in srgb,var(--pe) 45%,var(--line));color:var(--pe);font-weight:700}.seg.kinds button.pe.on{background:var(--pe);color:#fff}.seg button.cust{border-style:dashed}
 .ef.per .seg button.on{background:var(--pe);border-color:var(--pe);color:#fff}
 main{padding-bottom:96px}
 .hl.pe{--hl:color-mix(in srgb,var(--pe) 32%,transparent)}.pbtn{background:var(--pe);color:#fff;border-color:var(--pe)}
 .ptypes{display:flex;flex-wrap:wrap;gap:6px}.ptype{display:inline-flex;align-items:center;gap:2px;padding:0 2px 0 12px;min-height:40px;border-radius:99px;background:color-mix(in srgb,var(--pe) 12%,var(--card));border:1px solid color-mix(in srgb,var(--pe) 35%,var(--line));font-weight:600}.ptype button{width:36px;height:36px;border:0;background:transparent;border-radius:50%;font-size:20px;color:var(--mut)}
+.season{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.season button{min-height:48px;border:0;border-radius:10px;background:transparent;font:700 18px "Barlow Condensed",Inter,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--mut)}.season button.on{background:var(--grad);color:#fff;box-shadow:0 6px 14px -8px rgb(10 150 184/.9)}
+.wnav{justify-content:space-between;align-items:center;margin:10px 0 8px}
+.wrow{display:grid;grid-template-columns:3.2em minmax(0,1fr) 8.6em;gap:8px;align-items:center;padding:6px;border-radius:12px;margin:2px -6px}
+.wrow.sel{background:var(--soft-neon)}.wrow.today .wday b{color:var(--ac)}.wrow.past{opacity:.55}
+.wday{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-height:44px;justify-content:center;border-radius:8px}.wday small{color:var(--mut);font-size:12px}.wday:focus-visible{outline:3px solid var(--wa)}
+.wrow .i{min-height:44px}.wbusy{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap}.wper{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap;font-size:13px}
 .daypanel{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.seg.wk button.cx{box-shadow:inset 0 -3px 0 var(--ac)}
 .wkedit{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.wkrow{display:grid;grid-template-columns:3em minmax(0,1fr) 8.2em;gap:8px;align-items:center;margin:6px 0}.wkrow .i{min-height:44px}
 .fab[hidden]{display:none!important}
@@ -274,6 +281,7 @@ ol.steps{padding-left:20px;margin:6px 0}ol.steps li{margin:4px 0}
 <script type="module">
 import * as P from './plan.js';
 const {SPORTS,TYPES,PERSONAL_TYPES,isPersonal,GEAR,LIB,TPL,NOTIF_CATS,ymd,pd,addD,dow,mins,fmt,evOn,sportOn,dayKind,offWorkout,goal,plan,notifOn}=P;
+const evs=()=>(S.events||[]).filter(e=>!(e.sample&&!P.inSeason(S)));
 const ptypes=()=>(S&&S.ptypes&&S.ptypes.length)?S.ptypes:PERSONAL_TYPES;
 const hhmm=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const dayDiff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
@@ -401,7 +409,7 @@ function setupForeground(){try{F.onMessage(F.getMessaging(F.fa),async p=>{const 
 
 /* ---------- view state ---------- */
 let TODAY=ymd(new Date());
-let tab=(location.hash||'#today').slice(1),sel=TODAY,mo=pd(TODAY.slice(0,8)+'01'),trainKind=null,trainDate=null,weekEdit=false,mealDay=null,edit=null,box='';
+let tab=(location.hash||'#today').slice(1),sel=TODAY,mo=pd(TODAY.slice(0,8)+'01'),trainKind=null,trainDate=null,trainWeek=0,weekEdit=false,mealDay=null,edit=null,box='';
 const TABS=['today','calendar','fuel','train','setup'];
 if(!TABS.includes(tab))tab='today';
 const done=(d,k)=>!!((S.done||{})[d]||{})[k];
@@ -416,7 +424,7 @@ function gcal(e){const s=pd(e.date);const[h,m]=e.start.split(':').map(Number);s.
 
 /* ---------- views ---------- */
 function nextEvent(){const now=new Date(),nm=now.getHours()*60+now.getMinutes();
- return (S.events||[]).filter(e=>e.date>TODAY||(e.date===TODAY&&mins(e.start)+Number(e.dur||0)>nm)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))[0]}
+ return evs().filter(e=>e.date>TODAY||(e.date===TODAY&&mins(e.start)+Number(e.dur||0)>nm)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))[0]}
 function hero(){const e=nextEvent();
  if(!e)return '<div class="hero"><div><div class="big">Open schedule</div><p>Add practices, games and meets to build her plan.</p></div><button class="btn" data-a="add">Add event</button></div>';
  const days=Math.round((pd(e.date)-pd(TODAY))/864e5);
@@ -436,7 +444,7 @@ function dayHead(d){const lab=KIND[dayKind(S,d)];
  return '<div class="row" style="justify-content:space-between;margin-bottom:8px"><h2><span class="hl">'+(d===TODAY?'Today':DOW[dow(d)]+' '+MON[pd(d).getMonth()].slice(0,3)+' '+pd(d).getDate())+'</span> · '+lab+'</h2><span class="note">'+n+' of '+items.length+' done</span></div><div class="bar" style="margin-bottom:12px"><i style="width:'+(items.length?n/items.length*100:0)+'%"></i></div>'}
 function evRow(e,more){const c=sp(e.sport).color,id=esc(e.id),per=isPersonal(e);
  return '<div class="ev" style="--c:'+c+'"><div class="stripe"></div><div><div class="row" style="justify-content:space-between"><h3>'+esc(e.title)+'</h3><span class="tag"><i class="dot"></i>'+esc(per?e.type:sp(e.sport).name)+'</span></div><p>'+(more?'Next: ':'')+DOW[dow(e.date)]+' '+(pd(e.date).getMonth()+1)+'/'+pd(e.date).getDate()+' · '+fmt(mins(e.start))+(per?'':' · '+esc(e.type))+(more?' · repeats '+(more+1)+' weeks':'')+(e.loc?' · '+esc(e.loc):'')+(e.sample?' · <i>sample</i>':'')+'</p><div class="row" style="margin-top:6px"><button class="btn sm" data-a="open" data-id="'+id+'">'+(isPersonal(e)?'Details':'Gear + details')+'</button><button class="btn sm" data-a="edit" data-id="'+id+'">Edit</button></div></div></div>'}
-function vToday(){const wk=(S.events||[]).filter(e=>e.date>=TODAY&&e.date<=addD(TODAY,7)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+function vToday(){const wk=evs().filter(e=>e.date>=TODAY&&e.date<=addD(TODAY,7)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
  return pushBanner()+hero()+checkinCard()+waterCard(TODAY)+'<div class="card">'+dayHead(TODAY)+timeline(TODAY)+'</div><div class="card"><div class="row" style="justify-content:space-between"><h3><span class="hl">Next 7 days</span></h3><button class="btn sm" data-a="add">+ Add event</button></div>'+(wk.length?wk.map(evRow).join(''):'<p class="empty">Nothing else this week.</p>')+'</div>'}
 function personalCard(){const up=(S.events||[]).filter(e=>isPersonal(e)&&e.date>=TODAY).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
  return '<div class="card pcard"><div class="row" style="justify-content:space-between"><h2><span class="hl pe">Personal</span></h2><button class="btn sm pbtn" data-a="addper" data-d="'+sel+'">+ Personal</button></div><p class="note" style="margin:4px 0 6px">Her own plans: school, work, church, friends, family. They show on Today with a heads-up and never change her training or fuel plan.</p>'+
@@ -488,22 +496,26 @@ function checkinCard(){const now=new Date(),nm=now.getHours()*60+now.getMinutes(
  const cand=[...sportOn(S,addD(TODAY,-1)),...sportOn(S,TODAY).filter(e=>mins(e.start)+Number(e.dur||60)<=nm)].filter(e=>!(S.checkins||{})[e.id]).pop();
  if(!cand)return '';if(ciDraft.id!==cand.id)ciDraft={id:cand.id};
  return '<div class="card alert"><h3>How did '+esc(cand.title)+' go?</h3><p class="note" style="margin:2px 0 8px">Three quick taps so the fuel plan gets better.</p><label class="f">Energy</label><div class="seg">'+[1,2,3,4,5].map(n=>'<button class="'+(ciDraft.energy===n?'on':'')+'" data-a="ci-e" data-n="'+n+'">'+ENERGY[n]+'</button>').join('')+'</div><label class="f">Stomach</label><div class="seg">'+Object.entries(STOM).map(([k,l])=>'<button class="'+(ciDraft.stomach===k?'on':'')+'" data-a="ci-s" data-k="'+k+'">'+l+'</button>').join('')+'</div><label class="f" for="ciate">What she actually ate</label><input class="i" id="ciate" placeholder="Bagel at 4, half a banana at halftime…" value="'+esc(ciDraft.ate||'')+'"><div class="row" style="margin-top:10px"><button class="btn sm p" data-a="ci-save">Save check-in</button><button class="btn sm" data-a="ci-skip">Skip</button></div></div>'}
-function dayPanel(d,KN){const set=(S.dayx||{})[d],usual=P.weekPlan(S)[dow(d)],ev=evOn(S,d),lab=d===TODAY?'Today':DOW[dow(d)]+' '+MON[pd(d).getMonth()].slice(0,3)+' '+pd(d).getDate();
- return '<div class="daypanel"><div class="row" style="justify-content:space-between;align-items:center"><b>'+lab+'</b>'+(set?'<span class="chip">Changed for this day</span>':'')+'</div>'+
- (ev.length?'<div class="note" style="margin:4px 0 0">'+ev.map(e=>'<span class="tag" style="--c:'+sp(e.sport).color+'"><i class="dot"></i>'+esc(e.title)+' · '+fmt(mins(e.start))+'</span>').join(' ')+'</div>':'')+
- '<label class="f" for="dx">Training this day</label><select class="i" id="dx" data-a="dayx" data-d="'+d+'"><option value="">Her usual week ('+KN[usual]+')</option>'+P.DAY_KINDS.map(x=>'<option value="'+x+'"'+(set===x?' selected':'')+'>'+KN[x]+(x==='rest'?' — no workout':'')+'</option>').join('')+'</select>'+
- '<button class="btn sm" style="margin-top:8px" data-a="addper" data-d="'+d+'">+ Add personal plans this day</button></div>'}
-function vTrain(){if(!trainDate||trainDate<TODAY)trainDate=TODAY;const td=trainDate,w=offWorkout(S,td),k=trainKind||w||'mobility',L=LIB[k],key='lib-'+k,wp=P.weekPlan(S);
- const wk=[];for(let i=0;i<7;i++){const d=addD(TODAY,i),kd=dayKind(S,d),o=offWorkout(S,d);wk.push('<button class="'+(d===td?'on':'')+((S.dayx||{})[d]?' cx':'')+'" data-a="tday" data-d="'+d+'" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;line-height:1.2;padding:0 1px"><span>'+DOW[dow(d)]+'</span><span style="font-size:clamp(9.5px,2.8vw,11.5px);font-weight:500;letter-spacing:-.02em">'+(kd==='game'?'Game':kd==='practice'?'Prac':kd==='workout'?'Workout':kd==='rest'?'Rest':LIB[o].short)+'</span></button>')}
- const n=Object.keys(S.done||{}).filter(d=>d>addD(TODAY,-7)&&d<=TODAY).reduce((a,d)=>a+Object.keys(S.done[d]).filter(x=>/^lib-[a-z]+$/.test(x)||x==='wo').length,0);
- const samples=(S.events||[]).filter(e=>e.sample).length;
+function weekStart(off){const t=pd(TODAY);t.setDate(t.getDate()-((t.getDay()+6)%7)+7*off);return ymd(t)}
+function vTrain(){if(!trainDate)trainDate=TODAY;const td=trainDate,w=offWorkout(S,td),k=trainKind||w||'mobility',L=LIB[k],key='lib-'+k,wp=P.weekPlan(S),inS=P.inSeason(S);
  const KN={strength:'Strength',speed:'Speed',conditioning:'Cardio',mobility:'Stretch',rest:'Rest'};
- const editor=!weekEdit?'':'<div class="wkedit"><p class="note" style="margin:0 0 8px">Pick what she does each day and when. Changes save right away and move her reminders.</p><div class="row" style="margin-bottom:10px"><button class="btn sm" data-a="preset" data-k="off">Use off-season plan</button><button class="btn sm" data-a="preset" data-k="in">Use in-season plan</button></div>'+
-  [1,2,3,4,5,6,0].map(d=>'<div class="wkrow"><b>'+DOW[d]+'</b><select class="i" data-a="wday" data-n="'+d+'" aria-label="'+DOW[d]+' training">'+P.DAY_KINDS.map(x=>'<option value="'+x+'"'+(wp[d]===x?' selected':'')+'>'+KN[x]+'</option>').join('')+'</select><input class="i" type="time" data-a="wtime" data-n="'+d+'" value="'+esc((S.wtime||{})[d]||'16:00')+'" aria-label="'+DOW[d]+' time"'+(wp[d]==='rest'?' disabled':'')+'></div>').join('')+
-  '<div class="row" style="margin-top:10px"><button class="btn sm p" data-a="weekedit">Done</button></div></div>';
- return (samples?'<div class="card alert"><b>'+samples+' sample practices and games are still on her calendar.</b><p class="note" style="margin:4px 0 8px">They came with the app as examples. In the off-season they turn her training days into fake practice and game days.</p><button class="btn sm p" data-a="clearsample">Remove the samples</button></div>':'')+
- '<div class="card"><div class="row" style="justify-content:space-between"><h2><span class="hl">Her week</span></h2><button class="btn sm'+(weekEdit?'':' p')+'" data-a="weekedit">'+(weekEdit?'Close':'Customize week')+'</button></div><p class="note" style="margin:4px 0 10px">'+(S.week?'Her own training week.':'Off-season plan: 2 strength, 2 speed, 1 conditioning, 1 stretch day and 1 rest day.')+' Real practices and games on the calendar take over that day, and the day before a game is always light stretching.</p><div class="seg wk" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">'+wk.join('')+'</div>'+dayPanel(td,KN)+editor+'<p class="note" style="margin:10px 0 0"><span class="chip">'+n+'</span> sessions finished in the last 7 days.</p></div>'+
- '<div class="card"><div class="seg" style="margin-bottom:12px">'+Object.keys(LIB).map(x=>'<button class="'+(x===k?'on':'')+'" data-a="tk" data-k="'+x+'">'+LIB[x].name+'</button>').join('')+'</div><h3>'+L.name+(w===k?' · '+(td===TODAY?'today\'s session':DOW[dow(td)]+'\'s session'):'')+'</h3><p class="note" style="margin:4px 0 8px">'+L.note+'</p>'+
+ const ws=weekStart(trainWeek),we=addD(ws,6),lab=d=>MON[pd(d).getMonth()].slice(0,3)+' '+pd(d).getDate();
+ const n=Object.keys(S.done||{}).filter(d=>d>addD(TODAY,-7)&&d<=TODAY).reduce((a,d)=>a+Object.keys(S.done[d]).filter(x=>/^lib-[a-z]+$/.test(x)||x==='wo').length,0);
+ const rows=[0,1,2,3,4,5,6].map(i=>{const d=addD(ws,i),set=(S.dayx||{})[d],kd=dayKind(S,d),ev=evOn(S,d),sev=ev.filter(e=>!isPersonal(e)),usual=wp[dow(d)],cur=set||usual,
+   t=(S.dayt||{})[d]||(S.wtime||{})[dow(d)]||'16:00',busy=sev.length>0;
+   return '<div class="wrow'+(d===td?' sel':'')+(d===TODAY?' today':'')+(d<TODAY?' past':'')+'"><button class="wday" data-a="tday" data-d="'+d+'"><b>'+DOW[dow(d)]+'</b><small>'+(pd(d).getMonth()+1)+'/'+pd(d).getDate()+'</small></button>'+
+   (busy?'<div class="wbusy">'+sev.map(e=>'<span class="tag" style="--c:'+sp(e.sport).color+'"><i class="dot"></i>'+esc(e.type)+' '+fmt(mins(e.start))+'</span>').join(' ')+'</div>'
+     :'<select class="i" data-a="dayx" data-d="'+d+'" aria-label="'+DOW[dow(d)]+' '+lab(d)+' training">'+P.DAY_KINDS.map(x=>'<option value="'+x+'"'+(cur===x?' selected':'')+'>'+KN[x]+'</option>').join('')+'</select><input class="i" type="time" data-a="dayt" data-d="'+d+'" value="'+esc(t)+'" aria-label="'+DOW[dow(d)]+' time"'+(cur==='rest'?' disabled':'')+'>')+
+   (ev.some(isPersonal)?'<div class="wper">'+ev.filter(isPersonal).map(e=>'<span class="tag" style="--c:var(--pe)"><i class="dot"></i>'+esc(e.title)+' · '+fmt(mins(e.start))+'</span>').join(' ')+'</div>':'')+'</div>'}).join('');
+ const usualEd=!weekEdit?'':'<div class="wkedit"><p class="note" style="margin:0 0 8px">Her usual week fills in any week she hasn’t planned yet.</p>'+
+  [1,2,3,4,5,6,0].map(d=>'<div class="wkrow"><b>'+DOW[d]+'</b><select class="i" data-a="wday" data-n="'+d+'" aria-label="Usual '+DOW[d]+'">'+P.DAY_KINDS.map(x=>'<option value="'+x+'"'+(wp[d]===x?' selected':'')+'>'+KN[x]+'</option>').join('')+'</select><input class="i" type="time" data-a="wtime" data-n="'+d+'" value="'+esc((S.wtime||{})[d]||'16:00')+'" aria-label="Usual '+DOW[d]+' time"'+(wp[d]==='rest'?' disabled':'')+'></div>').join('')+
+  '<div class="row" style="margin-top:10px"><button class="btn sm" data-a="preset" data-k="off">Reset to off-season week</button><button class="btn sm" data-a="preset" data-k="in">Reset to in-season week</button></div></div>';
+ return '<div class="card"><div class="season" role="group" aria-label="Season"><button class="'+(inS?'':'on')+'" data-a="season" data-k="off">Off-season</button><button class="'+(inS?'on':'')+'" data-a="season" data-k="in">In-season</button></div><p class="note" style="margin:8px 0 0">'+(inS?'In-season: practices and games on the calendar lead her week; off days stay lighter.':'Off-season: no games. She plans each week her way below — every day can change week to week.')+'</p></div>'+
+ '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2><span class="hl">Plan her week</span></h2><span class="chip">'+n+' done this week</span></div>'+
+ '<div class="row wnav"><button class="btn sm" data-a="twk" data-n="-1" aria-label="Previous week">‹</button><b>'+(trainWeek===0?'This week':trainWeek===1?'Next week':'Week of')+' · '+lab(ws)+'–'+lab(we)+'</b><button class="btn sm" data-a="twk" data-n="1" aria-label="Next week">›</button></div>'+
+ '<p class="note" style="margin:0 0 6px">Pick a workout and time for each day. Changes only this week. Tap a day to see its session.</p>'+rows+
+ '<div class="row" style="margin-top:12px"><button class="btn sm pbtn" data-a="addper" data-d="'+td+'">+ Personal plans on '+DOW[dow(td)]+'</button><button class="btn sm" data-a="weekedit">'+(weekEdit?'Close usual week':'Her usual week')+'</button></div>'+usualEd+'</div>'+
+ '<div class="card"><div class="seg" style="margin-bottom:12px">'+Object.keys(LIB).map(x=>'<button class="'+(x===k?'on':'')+'" data-a="tk" data-k="'+x+'">'+LIB[x].name+'</button>').join('')+'</div><h3>'+L.name+(w===k?' · '+(td===TODAY?'today':DOW[dow(td)]+' '+lab(td)):'')+'</h3><p class="note" style="margin:4px 0 8px">'+L.note+'</p>'+
  L.items.map((x,i)=>{const kk=key+'-'+i;return '<div class="ex"><label class="chk"><input type="checkbox" data-a="tick" data-d="'+td+'" data-k="'+kk+'"'+(done(td,kk)?' checked':'')+'><div><b>'+x[0]+'</b> <span class="mut">'+x[1]+'</span></div></label><small>'+x[2]+'</small></div>'}).join('')+
  '<div class="row" style="margin-top:10px"><button class="btn p" data-a="logwo" data-d="'+td+'" data-k="'+key+'">'+(done(td,key)?'Session logged ✓':'Log session done')+'</button><button class="btn sm" data-a="addwo">Put a session on the calendar</button></div></div><p class="note">General youth-athlete guidance, not a prescription. If her coach or trainer gives a program, follow theirs; stop for sharp pain.</p>'}
 function vSetup(){
@@ -525,15 +537,17 @@ function vSetup(){
 function siblings(e){const o=(S.events||[]).find(x=>x.id===e.id);if(!o)return [];
  return (S.events||[]).filter(x=>x.id!==o.id&&x.date>o.date&&(o.series?x.series===o.series:(x.title===o.title&&x.sport===o.sport&&x.type===o.type&&x.start===o.start&&dow(x.date)===dow(o.date))))}
 function form(){if(!edit)return '';const e=edit,per=isPersonal(e),sibs=e.id?siblings(e):[];
- const chips=(list,cur,act)=>'<div class="seg">'+list.map(([k,l])=>'<button type="button" class="'+(cur===k?'on':'')+'" data-a="'+act+'" data-k="'+esc(k)+'">'+esc(l)+'</button>').join('')+'</div>';
- return '<div class="modal" data-a="close"><form class="sheet ef'+(per?' per':'')+'" onsubmit="return false" aria-label="Event"><div class="row" style="justify-content:space-between"><h2>'+(e.id?'Edit event':'New event')+'</h2><button type="button" class="btn sm" data-a="close">Close</button></div>'+
- '<div class="grp" role="group" aria-label="Kind of event"><button type="button" class="'+(per?'':'on')+'" data-a="fgrp" data-k="sport">Sports + training</button><button type="button" class="'+(per?'on pe':'')+'" data-a="fgrp" data-k="personal">Personal</button></div>'+
- '<div class="when"><div class="full"><label class="f" for="fd">Date</label><input class="i" id="fd" type="date" value="'+e.date+'"></div><div><label class="f" for="fs">Starts</label><input class="i" id="fs" type="time" value="'+e.start+'" data-prev="'+e.start+'"></div><div><label class="f" for="fe">Ends</label><input class="i" id="fe" type="time" value="'+hhmm(mins(e.start)+Number(e.dur||60))+'"></div></div>'+
+ const chip=(k,l,cur,act,cls)=>'<button type="button" class="'+(cur?'on ':'')+(cls||'')+'" data-a="'+act+'" data-k="'+esc(k)+'">'+esc(l)+'</button>';
+ const list=per?ptypes():[...TYPES,...(S.stypes||[])],custom=e.custom||(e.type&&!list.includes(e.type));
+ const kind='<label class="f">What kind of event?</label><div class="seg kinds">'+chip('personal','Personal',per,'fgrp','pe')+Object.keys(SPORTS).filter(k=>k!=='personal').map(k=>chip(k,SPORTS[k].name,!per&&e.sport===k,'fsp')).join('')+'</div>'+
+  '<label class="f">'+(per?'What is it?':'Type')+'</label><div class="seg">'+list.map(t=>chip(t,t,!custom&&e.type===t,'fty')).join('')+chip('custom','+ Custom',custom,'fcustom','cust')+'</div>'+
+  (custom?'<input class="i" id="fpt" maxlength="24" value="'+esc(list.includes(e.type)?'':e.type)+'" placeholder="Type anything: '+(per?'Piano, Youth group, Job…':'Clinic, Camp, Combine…')+'" style="margin-top:8px"><p class="note" style="margin:4px 0 0">Saved to her list so it’s a button next time.</p>':'');
+ const when='<div class="when"><div class="full"><label class="f" for="fd">Date</label><input class="i" id="fd" type="date" value="'+e.date+'"></div><div><label class="f" for="fs">Starts</label><input class="i" id="fs" type="time" value="'+e.start+'" data-prev="'+e.start+'"></div><div><label class="f" for="fe">Ends</label><input class="i" id="fe" type="time" value="'+hhmm(mins(e.start)+Number(e.dur||60))+'"></div></div>'+
  (e.id?(sibs.length?'<label class="f" for="fa">Change which ones?</label><select class="i" id="fa"><option value="one">Just this one</option><option value="all"'+(e.apply==='all'?' selected':'')+'>This one + the next '+sibs.length+(sibs.length===1?' week':' weeks')+'</option></select>':'')
-   :'<label class="f" for="fr">Repeat weekly</label><select class="i" id="fr">'+[1,2,4,6,8,10,12,16].map(n=>'<option value="'+n+'"'+(Number(e.rep||1)===n?' selected':'')+'>'+(n===1?'Just once':n+' weeks')+'</option>').join('')+'</select>')+
- (per?'<label class="f">What is it?</label>'+chips([...new Set([...ptypes(),e.type])].map(t=>[t,t]),e.type,'fty')+'<input class="i" id="fpt" maxlength="24" placeholder="Or type your own (it’s saved to her list)" style="margin-top:8px">'
-     :'<label class="f">Sport</label>'+chips(Object.keys(SPORTS).filter(k=>k!=='personal').map(k=>[k,SPORTS[k].name]),e.sport,'fsp')+'<label class="f">Type</label>'+chips(TYPES.map(t=>[t,t]),e.type,'fty'))+
- '<label class="f" for="ft">Title <span class="mut">(optional)</span></label><input class="i" id="ft" value="'+esc(e.title)+'" placeholder="'+esc(per?e.type:sp(e.sport).name+' '+e.type.toLowerCase())+'">'+
+   :'<label class="f" for="fr">Repeat weekly</label><select class="i" id="fr">'+[1,2,4,6,8,10,12,16].map(n=>'<option value="'+n+'"'+(Number(e.rep||1)===n?' selected':'')+'>'+(n===1?'Just once':n+' weeks')+'</option>').join('')+'</select>');
+ return '<div class="modal" data-a="close"><form class="sheet ef'+(per?' per':'')+'" onsubmit="return false" aria-label="Event"><div class="row" style="justify-content:space-between"><h2>'+(e.id?'Edit event':'New event')+'</h2><button type="button" class="btn sm" data-a="close">Close</button></div>'+
+ (e.id?when+kind:kind+when)+
+ '<label class="f" for="ft">Title <span class="mut">(optional)</span></label><input class="i" id="ft" value="'+esc(e.title)+'" placeholder="'+esc(per?e.type:sp(e.sport).name+' '+String(e.type).toLowerCase())+'">'+
  '<label class="f" for="fl">Location</label><input class="i" id="fl" value="'+esc(e.loc)+'" placeholder="'+(per?'School, office, address':'Field, gym, address')+'">'+
  '<label class="f" for="fn">Notes</label><textarea class="i" id="fn" placeholder="'+(per?'Bring, remember, who’s driving…':'Uniform color, arrive early, carpool…')+'">'+esc(e.notes)+'</textarea>'+
  '<div class="sfoot"><button type="button" class="btn p" data-a="fsave">Save</button>'+(e.id?'<button type="button" class="btn x" data-a="fdel">Delete</button>':'')+'</div></form></div>'}
@@ -545,7 +559,7 @@ let openId=null;
 function readForm(){const v=id=>document.getElementById(id);if(!v('ft'))return;
  const st=v('fs').value||edit.start;let du=mins(v('fe').value||hhmm(mins(st)+Number(edit.dur||60)))-mins(st);if(du<=0)du+=1440;
  Object.assign(edit,{title:v('ft').value.trim(),date:v('fd').value||edit.date,start:st,dur:du,loc:v('fl').value.trim(),notes:v('fn').value.trim()});
- if(v('fpt')&&v('fpt').value.trim())edit.type=v('fpt').value.trim();if(v('fr'))edit.rep=Number(v('fr').value);if(v('fa'))edit.apply=v('fa').value}
+ if(v('fpt')&&v('fpt').value.trim()){edit.type=v('fpt').value.trim();edit.custom=false}if(v('fr'))edit.rep=Number(v('fr').value);if(v('fa'))edit.apply=v('fa').value}
 const closeModal=()=>{edit=null;openId=null;if(dirty){dirty=false}render()};
 
 
@@ -553,11 +567,11 @@ const closeModal=()=>{edit=null;openId=null;if(dirty){dirty=false}render()};
 let tour=null;
 const TOUR=[
  {sc:0,t:'Welcome to Gear Up',b:'Her sports, her own plans, plus water, fuel and training — all in one app. She and mom see the same calendar on their own phones.',pts:['Five tabs along the bottom','Reopen this anytime with the ? button up top']},
- {sc:1,t:'1 · Add anything with +',b:'Tap the orange + button. Pick Sports + training or Personal, then the day and time.',pts:['Personal: school, work, church, hangouts — or make her own types on Calendar → Personal','Sports: pick the sport and type','Repeat weekly for things that happen every week']},
+ {sc:1,t:'1 · Add anything with +',b:'Tap the orange + button. Pick Personal or her sport, then the day and time. + Custom lets her type anything.',pts:['Personal: school, work, church, hangouts — or make her own types on Calendar → Personal','Sports: pick the sport and type','Repeat weekly for things that happen every week']},
  {sc:2,t:'2 · Change a time',b:'Tap the event, then Edit time or details. Change Starts and Ends, then Save.',pts:['Ends moves with Starts so the length stays the same','Weekly practice moved? Pick “This one + the next weeks”','Only the box on the left checks it off']},
  {sc:3,t:'3 · Follow the Today board',b:'Today counts down to what’s next and lists what to do, when: water, meals, snacks, packing, stretching.',pts:['Check items off as she does them','Checked items won’t send a reminder','Personal plans show here too, with no fuel prompts']},
  {sc:4,t:'4 · Fuel the right way',b:'Tap the water buttons each time she finishes a bottle. The Fuel tab works backward from every start time.',pts:['Meal plan: type in each box, it saves by itself','Fuel Shop: star her favorite foods','Shopping: type an item and press Enter']},
- {sc:5,t:'5 · Train on her schedule',b:'Train → Customize week. Pick strength, speed, conditioning, stretch or rest for each day, and the time.',pts:['Tap any day (Sundays too) to change just that day or add personal plans','Starts on an off-season plan until the season begins','Check off each move, then Log session done','Real practices and games take over that day']},
+ {sc:5,t:'5 · Train on her schedule',b:'Train → Off-season, then Plan her week: pick a workout and time for each day. Every week can be different.',pts:['Use › to plan next week ahead','Her usual week fills in weeks she hasn’t planned','Check off each move, then Log session done','Real practices and games take over that day']},
  {sc:6,t:'6 · Check in after sessions',b:'After a practice or game, Today asks three quick questions: energy, stomach and what she ate.',pts:['Takes 10 seconds','Helps fix snacks that don’t sit well']},
  {sc:7,t:'7 · Turn on reminders',b:'Setup → Turn on reminders, then Send a test.',pts:['iPhone: Safari → Share → Add to Home Screen, then open Gear Up from the icon','Personal events get their own 30-minute heads-up switch']},
  {sc:8,t:'8 · Same plan on every phone',b:'Setup → Family → add mom’s Google email. Changes show up on every phone right away.',pts:['Each person signs in with their own Google account']},
@@ -620,7 +634,7 @@ root.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,k=el.dataset.k;
  if(a==='close'){if(el.classList.contains('modal')&&ev.target!==el)return;closeModal();return}
  if(a==='tourx'){if(ev.target===el)endTour();return}
- if(['tick','notif','set','meal','stock','shop','gap'].includes(a))return;
+ if(['tick','notif','set','meal','stock','shop','gap','dayx','dayt','wday','wtime'].includes(a))return;
  switch(a){
   case 'tour':tour=0;return render();
   case 'tourgo':tour=Number(el.dataset.n);return render();
@@ -632,8 +646,9 @@ root.addEventListener('click',async ev=>{
   case 'add':edit={sport:'rugby',type:'Practice',title:'',date:el.dataset.d||sel||TODAY,start:'16:00',dur:90,loc:'',notes:''};openId=null;return render();
   case 'edit':{const e=S.events.find(x=>x.id===el.dataset.id);if(e){edit={...e};openId=null;render()}return}
   case 'open':openId=el.dataset.id;return render();
-  case 'fgrp':readForm();if(k==='personal'){if(!isPersonal(edit)){edit.sport='personal';edit.type=ptypes()[0]}}else if(isPersonal(edit)){edit.sport='rugby';edit.type='Practice'}return render();
-  case 'fsp':case 'fty':readForm();edit[a==='fsp'?'sport':'type']=k;if(a==='fsp'&&k==='training'&&!P.WORKOUT_TYPES.includes(edit.type))edit.type='Weights';return render();
+  case 'fgrp':readForm();edit.custom=false;if(k==='personal'){if(!isPersonal(edit)){edit.sport='personal';edit.type=ptypes()[0]}}else if(isPersonal(edit)){edit.sport='rugby';edit.type='Practice'}return render();
+  case 'fcustom':readForm();edit.custom=true;render();setTimeout(()=>{const i=document.getElementById('fpt');if(i)i.focus()},50);return;
+  case 'fsp':case 'fty':readForm();edit.custom=false;if(a==='fsp'&&isPersonal(edit))edit.type='Practice';edit[a==='fsp'?'sport':'type']=k;if(a==='fsp'&&k==='training'&&!P.WORKOUT_TYPES.includes(edit.type))edit.type='Weights';return render();
   case 'addwo':edit={sport:'training',type:'Weights',title:'',date:TODAY,start:'15:00',dur:60,loc:'',notes:''};openId=null;return render();
   case 'ftab':fuelTab=k;loadArmed=false;return render();
   case 'loadweek':if(!loadArmed&&Object.keys(S.meals||{}).length){loadArmed=true;return render()}loadArmed=false;{const m={};for(const[d,v]of Object.entries(FS.WEEK1))m[d]={b:v.b,l:v.l,s:v.s,d:v.d};return upd({meals:m})}
@@ -645,14 +660,17 @@ root.addEventListener('click',async ev=>{
   case 'ci-e':ciDraft.energy=Number(el.dataset.n);ciDraft.ate=(document.getElementById('ciate')||{}).value||ciDraft.ate;return render();
   case 'ci-s':ciDraft.stomach=k;ciDraft.ate=(document.getElementById('ciate')||{}).value||ciDraft.ate;return render();
   case 'ci-save':case 'ci-skip':{const e=S.events.find(x=>x.id===ciDraft.id);if(!e)return;const ate=(document.getElementById('ciate')||{}).value||'';const rec=a==='ci-skip'?{skipped:1,at:Date.now()}:{energy:ciDraft.energy||0,stomach:ciDraft.stomach||'',ate:ate.trim(),title:e.title,sport:e.sport,date:e.date,at:Date.now()};ciDraft={};return upd({['checkins.'+e.id]:rec})}
-  case 'fsave':{readForm();const e={...edit};if(!e.title)e.title=isPersonal(e)?e.type:sp(e.sport).name+' '+e.type.toLowerCase();const n=e.rep||1,ap=e.apply;delete e.rep;delete e.apply;
+  case 'fsave':{readForm();const e={...edit};if(!e.title)e.title=isPersonal(e)?e.type:sp(e.sport).name+' '+e.type.toLowerCase();const n=e.rep||1,ap=e.apply;delete e.rep;delete e.apply;delete e.custom;
    let list=[...(S.events||[])];
    if(e.id){e.sample=false;const o=list.find(x=>x.id===e.id);
     if(ap==='all'&&o){const ids=new Set(siblings(o).map(x=>x.id)),sh=dayDiff(e.date,o.date);
      list=list.map(x=>ids.has(x.id)?{...x,title:e.title,sport:e.sport,type:e.type,start:e.start,dur:e.dur,loc:e.loc,notes:e.notes,sample:false,date:addD(x.date,sh)}:x)}
     list=list.map(x=>x.id===e.id?e:x)}
    else{const series=n>1?Math.random().toString(36).slice(2,9):null;for(let w=0;w<n;w++)list.push({...e,id:Math.random().toString(36).slice(2,9),date:addD(e.date,w*7),...(series?{series}:{})})}
-   const pt=ptypes();sel=e.date;edit=null;return upd(isPersonal(e)&&!pt.some(x=>x.toLowerCase()===e.type.toLowerCase())?{events:list,ptypes:[...pt,e.type]}:{events:list})}
+   const pt=ptypes(),st=S.stypes||[],ch={events:list};sel=e.date;edit=null;
+   if(isPersonal(e)){if(!pt.some(x=>x.toLowerCase()===e.type.toLowerCase()))ch.ptypes=[...pt,e.type]}
+   else if(![...TYPES,...st].some(x=>x.toLowerCase()===e.type.toLowerCase()))ch.stypes=[...st,e.type];
+   return upd(ch)}
   case 'fdel':{readForm();const o=S.events.find(x=>x.id===edit.id);const gone=new Set([edit.id,...(edit.apply==='all'&&o?siblings(o).map(x=>x.id):[])]);edit=null;return upd({events:S.events.filter(x=>!gone.has(x.id))})}
   case 'pick':{sel=el.dataset.d;const d=pd(sel);if(d.getMonth()!==mo.getMonth())mo=new Date(d.getFullYear(),d.getMonth(),1);return render()}
   case 'mo':mo=new Date(mo.getFullYear(),mo.getMonth()+Number(el.dataset.n),1);return render();
@@ -661,6 +679,8 @@ root.addEventListener('click',async ev=>{
   case 'tk':trainKind=k;return render();
   case 'addptype':{const i=document.getElementById('newptype'),v=(i&&i.value||'').trim(),pt=ptypes();if(!v||pt.some(x=>x.toLowerCase()===v.toLowerCase()))return;return upd({ptypes:[...pt,v]})}
   case 'rmptype':{const pt=ptypes();if(pt.length<2)return;return upd({ptypes:pt.filter(x=>x!==k)})}
+  case 'season':return upd({season:k});
+  case 'twk':trainWeek=Math.max(-4,Math.min(12,trainWeek+Number(el.dataset.n)));trainDate=trainWeek===0?TODAY:weekStart(trainWeek);trainKind=null;return render();
   case 'tday':trainDate=el.dataset.d;trainKind=null;return render();
   case 'addper':edit={sport:'personal',type:ptypes()[0],title:'',date:el.dataset.d||TODAY,start:'12:00',dur:60,loc:'',notes:''};openId=null;return render();
   case 'weekedit':weekEdit=!weekEdit;return render();
@@ -684,6 +704,7 @@ root.addEventListener('change',ev=>{const el=ev.target,a=el.dataset.a;
  if(a==='notif')return upd({['notif.'+el.dataset.k]:el.checked});
  if(a==='dayx'){trainKind=null;return upd({['dayx.'+el.dataset.d]:el.value||undefined})}
  if(a==='wday'){const w={...P.weekPlan(S)};w[el.dataset.n]=el.value;return upd({week:w})}
+ if(a==='dayt')return upd({['dayt.'+el.dataset.d]:el.value||undefined},true);
  if(a==='wtime')return upd({['wtime.'+el.dataset.n]:el.value||'16:00'},true);
  if(a==='meal')return upd({['meals.'+el.dataset.n+'.'+el.dataset.f]:el.value},true);
  if(a==='set'){const k=el.dataset.k;return upd({[k]:k==='name'?el.value.trim():Number(el.value)},k!=='rest')}
