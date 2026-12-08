@@ -99,7 +99,7 @@ export function weekPlan(S) {
 }
 // One date changed by hand (Train → tap a day) wins over her usual week.
 export const dayPlanKind = (S, d) => (S.dayx || {})[d] || weekPlan(S)[dow(d)];
-export const workoutTime = (S, d) => mins((S.wtime || {})[dow(d)] || '16:00');
+export const workoutTime = (S, d) => mins((S.dayt || {})[d] || (S.wtime || {})[dow(d)] || '16:00');
 
 export const TPL = {
   game:  { b: 'Oatmeal with banana + eggs', l: 'Turkey sandwich, fruit, pretzels', d: 'Chicken, rice, veggies', s: 'Granola bar, orange slices, chocolate milk after' },
@@ -131,7 +131,9 @@ export const mins = t => { const [h, m] = String(t || '0:0').split(':').map(Numb
 export const fmt = m => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return ((h % 12) || 12) + ':' + pad(mm) + (h < 12 ? 'a' : 'p'); };
 
 /* ---------- plan engine ---------- */
-export const evOn = (S, d) => (S.events || []).filter(e => e.date === d).sort((a, b) => mins(a.start) - mins(b.start));
+// Off-season (the default) hides the sample practices and games the app starts with.
+export const inSeason = S => S.season === 'in';
+export const evOn = (S, d) => (S.events || []).filter(e => e.date === d && !(e.sample && !inSeason(S))).sort((a, b) => mins(a.start) - mins(b.start));
 // Practices, games and workouts only — personal events never change her fuel or training plan.
 export const sportOn = (S, d) => evOn(S, d).filter(e => !isPersonal(e));
 
