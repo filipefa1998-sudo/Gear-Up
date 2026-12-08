@@ -113,8 +113,13 @@ ul.tips{padding-left:18px;margin:4px 0}ul.tips li{margin:6px 0}
 .range{width:100%;accent-color:var(--ac);height:36px}
 .help{width:34px;height:34px;border-radius:50%;border:2px solid var(--neon);background:rgb(0 0 0/.15);color:var(--neon);font-weight:700;font-size:17px;position:relative}
 .sheet.tour{animation:none}
+.ef.per .seg button.on{background:var(--pe);border-color:var(--pe);color:#fff}
+main{padding-bottom:96px}
+.hl.pe{--hl:color-mix(in srgb,var(--pe) 32%,transparent)}.pbtn{background:var(--pe);color:#fff;border-color:var(--pe)}
+.ptypes{display:flex;flex-wrap:wrap;gap:6px}.ptype{display:inline-flex;align-items:center;gap:2px;padding:0 2px 0 12px;min-height:40px;border-radius:99px;background:color-mix(in srgb,var(--pe) 12%,var(--card));border:1px solid color-mix(in srgb,var(--pe) 35%,var(--line));font-weight:600}.ptype button{width:36px;height:36px;border:0;background:transparent;border-radius:50%;font-size:20px;color:var(--mut)}
 .daypanel{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.seg.wk button.cx{box-shadow:inset 0 -3px 0 var(--ac)}
 .wkedit{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.wkrow{display:grid;grid-template-columns:3em minmax(0,1fr) 8.2em;gap:8px;align-items:center;margin:6px 0}.wkrow .i{min-height:44px}
+.fab[hidden]{display:none!important}
 .fab{position:fixed;right:max(16px,calc(50vw - 414px));bottom:calc(74px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--ac);color:#fff;font:500 36px/1 Inter,sans-serif;box-shadow:0 10px 22px -8px rgb(244 87 45/.9);z-index:6;display:grid;place-items:center;padding-bottom:4px}
 .grp{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--bg);border:1px solid var(--line);margin:12px 0 4px}
 .grp button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:600;color:var(--mut)}
@@ -269,6 +274,7 @@ ol.steps{padding-left:20px;margin:6px 0}ol.steps li{margin:4px 0}
 <script type="module">
 import * as P from './plan.js';
 const {SPORTS,TYPES,PERSONAL_TYPES,isPersonal,GEAR,LIB,TPL,NOTIF_CATS,ymd,pd,addD,dow,mins,fmt,evOn,sportOn,dayKind,offWorkout,goal,plan,notifOn}=P;
+const ptypes=()=>(S&&S.ptypes&&S.ptypes.length)?S.ptypes:PERSONAL_TYPES;
 const hhmm=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const dayDiff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
 import * as FS from './fuel.js';
@@ -428,16 +434,21 @@ function timeline(d,only){const items=plan(S,d).filter(o=>!only||o.event||only.i
 function dayHead(d){const lab=KIND[dayKind(S,d)];
  const items=plan(S,d),n=items.filter(o=>done(d,o.key)).length;
  return '<div class="row" style="justify-content:space-between;margin-bottom:8px"><h2><span class="hl">'+(d===TODAY?'Today':DOW[dow(d)]+' '+MON[pd(d).getMonth()].slice(0,3)+' '+pd(d).getDate())+'</span> · '+lab+'</h2><span class="note">'+n+' of '+items.length+' done</span></div><div class="bar" style="margin-bottom:12px"><i style="width:'+(items.length?n/items.length*100:0)+'%"></i></div>'}
-function evRow(e){const c=sp(e.sport).color,id=esc(e.id);
- return '<div class="ev" style="--c:'+c+'"><div class="stripe"></div><div><div class="row" style="justify-content:space-between"><h3>'+esc(e.title)+'</h3><span class="tag"><i class="dot"></i>'+esc(sp(e.sport).name)+'</span></div><p>'+DOW[dow(e.date)]+' '+(pd(e.date).getMonth()+1)+'/'+pd(e.date).getDate()+' · '+fmt(mins(e.start))+' · '+esc(e.type)+(e.loc?' · '+esc(e.loc):'')+(e.sample?' · <i>sample</i>':'')+'</p><div class="row" style="margin-top:6px"><button class="btn sm" data-a="open" data-id="'+id+'">Gear + details</button><button class="btn sm" data-a="edit" data-id="'+id+'">Edit</button></div></div></div>'}
+function evRow(e,more){const c=sp(e.sport).color,id=esc(e.id),per=isPersonal(e);
+ return '<div class="ev" style="--c:'+c+'"><div class="stripe"></div><div><div class="row" style="justify-content:space-between"><h3>'+esc(e.title)+'</h3><span class="tag"><i class="dot"></i>'+esc(per?e.type:sp(e.sport).name)+'</span></div><p>'+(more?'Next: ':'')+DOW[dow(e.date)]+' '+(pd(e.date).getMonth()+1)+'/'+pd(e.date).getDate()+' · '+fmt(mins(e.start))+(per?'':' · '+esc(e.type))+(more?' · repeats '+(more+1)+' weeks':'')+(e.loc?' · '+esc(e.loc):'')+(e.sample?' · <i>sample</i>':'')+'</p><div class="row" style="margin-top:6px"><button class="btn sm" data-a="open" data-id="'+id+'">'+(isPersonal(e)?'Details':'Gear + details')+'</button><button class="btn sm" data-a="edit" data-id="'+id+'">Edit</button></div></div></div>'}
 function vToday(){const wk=(S.events||[]).filter(e=>e.date>=TODAY&&e.date<=addD(TODAY,7)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
  return pushBanner()+hero()+checkinCard()+waterCard(TODAY)+'<div class="card">'+dayHead(TODAY)+timeline(TODAY)+'</div><div class="card"><div class="row" style="justify-content:space-between"><h3><span class="hl">Next 7 days</span></h3><button class="btn sm" data-a="add">+ Add event</button></div>'+(wk.length?wk.map(evRow).join(''):'<p class="empty">Nothing else this week.</p>')+'</div>'}
+function personalCard(){const up=(S.events||[]).filter(e=>isPersonal(e)&&e.date>=TODAY).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+ return '<div class="card pcard"><div class="row" style="justify-content:space-between"><h2><span class="hl pe">Personal</span></h2><button class="btn sm pbtn" data-a="addper" data-d="'+sel+'">+ Personal</button></div><p class="note" style="margin:4px 0 6px">Her own plans: school, work, church, friends, family. They show on Today with a heads-up and never change her training or fuel plan.</p>'+
+ (up.length?(()=>{const seen={},rows=[];for(const e of up){const g=e.series||(e.title+'|'+e.start+'|'+dow(e.date));if(seen[g]){seen[g].n++;continue}seen[g]={e,n:0};rows.push(seen[g])}
+   return rows.slice(0,10).map(r=>evRow(r.e,r.n)).join('')+(rows.length>10?'<p class="note">+ '+(rows.length-10)+' more on the calendar</p>':'')})():'<p class="empty">Nothing personal coming up. Tap + Personal to add something.</p>')+
+ '<h3 style="margin:16px 0 4px">Her types</h3><p class="note" style="margin:0 0 8px">Make the list hers. Add things like Youth group, Piano or Job.</p><div class="ptypes">'+ptypes().map(t=>'<span class="ptype">'+esc(t)+'<button data-a="rmptype" data-k="'+esc(t)+'" aria-label="Remove '+esc(t)+'">×</button></span>').join('')+'</div><div class="row" style="margin-top:10px"><input class="i" id="newptype" maxlength="24" placeholder="New type" style="flex:1 1 160px"><button class="btn sm p" data-a="addptype">Add type</button></div></div>'}
 function vCal(){const y=mo.getFullYear(),m=mo.getMonth(),start=new Date(y,m,1-new Date(y,m,1).getDay());let cells='';
  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const s=ymd(d),ev=evOn(S,s),k=dayKind(S,s);
   const dots=ev.map(e=>'<i class="dot" style="--c:'+sp(e.sport).color+'"></i>').join('')+(k==='off'?'<i class="dot" style="--c:transparent;border:1px solid var(--mut)"></i>':'');
   cells+='<button class="'+(d.getMonth()!==m?'o ':'')+(s===TODAY?'t ':'')+(s===sel?'s':'')+'" data-a="pick" data-d="'+s+'" aria-label="'+s+', '+ev.length+' events"><span>'+d.getDate()+'</span><span class="ds">'+dots+'</span></button>'}
  return '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-a="mo" data-n="-1" aria-label="Previous month">‹</button><h2>'+MON[m]+' '+y+'</h2><button class="btn sm" data-a="mo" data-n="1" aria-label="Next month">›</button></div><div class="cal">'+DOW.map(x=>'<div class="h">'+x[0]+'</div>').join('')+cells+'</div><div class="row" style="margin-top:10px;font-size:13px;gap:10px">'+['softball','rugby','track','personal'].map(k=>'<span class="tag" style="--c:'+sp(k).color+'"><i class="dot"></i>'+sp(k).name+'</span>').join('')+'<span class="mut">○ training day</span></div></div>'+
- '<div class="card"><div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sm p" data-a="add" data-d="'+sel+'">+ Add event</button></div>'+dayHead(sel)+evOn(S,sel).map(evRow).join('')+'<h3 style="margin:12px 0 4px">Plan</h3>'+timeline(sel)+'</div>'}
+ '<div class="card"><div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sm p" data-a="add" data-d="'+sel+'">+ Add event</button></div>'+dayHead(sel)+evOn(S,sel).map(evRow).join('')+'<h3 style="margin:12px 0 4px">Plan</h3>'+timeline(sel)+'</div>'+personalCard()}
 let fuelTab='today',gapMin=60,loadArmed=false,ciDraft={};
 const FT=[['today','Today'],['plan','Meal plan'],['shop','Fuel Shop'],['list','Shopping'],['recipes','Recipes'],['notes','Check-ins']];
 function vFuel(){return '<div class="seg sub" role="tablist" aria-label="Fuel sections">'+FT.map(t=>'<button role="tab" aria-selected="'+(fuelTab===t[0])+'" class="'+(fuelTab===t[0]?'on':'')+'" data-a="ftab" data-k="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>'+({today:fToday,plan:fPlan,shop:fShop,list:fList,recipes:fRecipes,notes:fNotes}[fuelTab])()}
@@ -483,7 +494,7 @@ function dayPanel(d,KN){const set=(S.dayx||{})[d],usual=P.weekPlan(S)[dow(d)],ev
  '<label class="f" for="dx">Training this day</label><select class="i" id="dx" data-a="dayx" data-d="'+d+'"><option value="">Her usual week ('+KN[usual]+')</option>'+P.DAY_KINDS.map(x=>'<option value="'+x+'"'+(set===x?' selected':'')+'>'+KN[x]+(x==='rest'?' — no workout':'')+'</option>').join('')+'</select>'+
  '<button class="btn sm" style="margin-top:8px" data-a="addper" data-d="'+d+'">+ Add personal plans this day</button></div>'}
 function vTrain(){if(!trainDate||trainDate<TODAY)trainDate=TODAY;const td=trainDate,w=offWorkout(S,td),k=trainKind||w||'mobility',L=LIB[k],key='lib-'+k,wp=P.weekPlan(S);
- const wk=[];for(let i=0;i<7;i++){const d=addD(TODAY,i),kd=dayKind(S,d),o=offWorkout(S,d);wk.push('<button class="'+(d===td?'on':'')+((S.dayx||{})[d]?' cx':'')+'" data-a="tday" data-d="'+d+'" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;line-height:1.2;padding:0 4px"><span>'+DOW[dow(d)]+'</span><span style="font-size:12px;font-weight:500">'+(kd==='game'?'Game':kd==='practice'?'Practice':kd==='workout'?'Workout':kd==='rest'?'Rest':LIB[o].short)+'</span></button>')}
+ const wk=[];for(let i=0;i<7;i++){const d=addD(TODAY,i),kd=dayKind(S,d),o=offWorkout(S,d);wk.push('<button class="'+(d===td?'on':'')+((S.dayx||{})[d]?' cx':'')+'" data-a="tday" data-d="'+d+'" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;line-height:1.2;padding:0 1px"><span>'+DOW[dow(d)]+'</span><span style="font-size:clamp(9.5px,2.8vw,11.5px);font-weight:500;letter-spacing:-.02em">'+(kd==='game'?'Game':kd==='practice'?'Prac':kd==='workout'?'Workout':kd==='rest'?'Rest':LIB[o].short)+'</span></button>')}
  const n=Object.keys(S.done||{}).filter(d=>d>addD(TODAY,-7)&&d<=TODAY).reduce((a,d)=>a+Object.keys(S.done[d]).filter(x=>/^lib-[a-z]+$/.test(x)||x==='wo').length,0);
  const samples=(S.events||[]).filter(e=>e.sample).length;
  const KN={strength:'Strength',speed:'Speed',conditioning:'Cardio',mobility:'Stretch',rest:'Rest'};
@@ -515,12 +526,12 @@ function siblings(e){const o=(S.events||[]).find(x=>x.id===e.id);if(!o)return []
  return (S.events||[]).filter(x=>x.id!==o.id&&x.date>o.date&&(o.series?x.series===o.series:(x.title===o.title&&x.sport===o.sport&&x.type===o.type&&x.start===o.start&&dow(x.date)===dow(o.date))))}
 function form(){if(!edit)return '';const e=edit,per=isPersonal(e),sibs=e.id?siblings(e):[];
  const chips=(list,cur,act)=>'<div class="seg">'+list.map(([k,l])=>'<button type="button" class="'+(cur===k?'on':'')+'" data-a="'+act+'" data-k="'+esc(k)+'">'+esc(l)+'</button>').join('')+'</div>';
- return '<div class="modal" data-a="close"><form class="sheet ef" onsubmit="return false" aria-label="Event"><div class="row" style="justify-content:space-between"><h2>'+(e.id?'Edit event':'New event')+'</h2><button type="button" class="btn sm" data-a="close">Close</button></div>'+
+ return '<div class="modal" data-a="close"><form class="sheet ef'+(per?' per':'')+'" onsubmit="return false" aria-label="Event"><div class="row" style="justify-content:space-between"><h2>'+(e.id?'Edit event':'New event')+'</h2><button type="button" class="btn sm" data-a="close">Close</button></div>'+
  '<div class="grp" role="group" aria-label="Kind of event"><button type="button" class="'+(per?'':'on')+'" data-a="fgrp" data-k="sport">Sports + training</button><button type="button" class="'+(per?'on pe':'')+'" data-a="fgrp" data-k="personal">Personal</button></div>'+
  '<div class="when"><div class="full"><label class="f" for="fd">Date</label><input class="i" id="fd" type="date" value="'+e.date+'"></div><div><label class="f" for="fs">Starts</label><input class="i" id="fs" type="time" value="'+e.start+'" data-prev="'+e.start+'"></div><div><label class="f" for="fe">Ends</label><input class="i" id="fe" type="time" value="'+hhmm(mins(e.start)+Number(e.dur||60))+'"></div></div>'+
  (e.id?(sibs.length?'<label class="f" for="fa">Change which ones?</label><select class="i" id="fa"><option value="one">Just this one</option><option value="all"'+(e.apply==='all'?' selected':'')+'>This one + the next '+sibs.length+(sibs.length===1?' week':' weeks')+'</option></select>':'')
    :'<label class="f" for="fr">Repeat weekly</label><select class="i" id="fr">'+[1,2,4,6,8,10,12,16].map(n=>'<option value="'+n+'"'+(Number(e.rep||1)===n?' selected':'')+'>'+(n===1?'Just once':n+' weeks')+'</option>').join('')+'</select>')+
- (per?'<label class="f">What is it?</label>'+chips(PERSONAL_TYPES.map(t=>[t,t]),e.type,'fty')
+ (per?'<label class="f">What is it?</label>'+chips([...new Set([...ptypes(),e.type])].map(t=>[t,t]),e.type,'fty')+'<input class="i" id="fpt" maxlength="24" placeholder="Or type your own (it’s saved to her list)" style="margin-top:8px">'
      :'<label class="f">Sport</label>'+chips(Object.keys(SPORTS).filter(k=>k!=='personal').map(k=>[k,SPORTS[k].name]),e.sport,'fsp')+'<label class="f">Type</label>'+chips(TYPES.map(t=>[t,t]),e.type,'fty'))+
  '<label class="f" for="ft">Title <span class="mut">(optional)</span></label><input class="i" id="ft" value="'+esc(e.title)+'" placeholder="'+esc(per?e.type:sp(e.sport).name+' '+e.type.toLowerCase())+'">'+
  '<label class="f" for="fl">Location</label><input class="i" id="fl" value="'+esc(e.loc)+'" placeholder="'+(per?'School, office, address':'Field, gym, address')+'">'+
@@ -534,7 +545,7 @@ let openId=null;
 function readForm(){const v=id=>document.getElementById(id);if(!v('ft'))return;
  const st=v('fs').value||edit.start;let du=mins(v('fe').value||hhmm(mins(st)+Number(edit.dur||60)))-mins(st);if(du<=0)du+=1440;
  Object.assign(edit,{title:v('ft').value.trim(),date:v('fd').value||edit.date,start:st,dur:du,loc:v('fl').value.trim(),notes:v('fn').value.trim()});
- if(v('fr'))edit.rep=Number(v('fr').value);if(v('fa'))edit.apply=v('fa').value}
+ if(v('fpt')&&v('fpt').value.trim())edit.type=v('fpt').value.trim();if(v('fr'))edit.rep=Number(v('fr').value);if(v('fa'))edit.apply=v('fa').value}
 const closeModal=()=>{edit=null;openId=null;if(dirty){dirty=false}render()};
 
 
@@ -542,7 +553,7 @@ const closeModal=()=>{edit=null;openId=null;if(dirty){dirty=false}render()};
 let tour=null;
 const TOUR=[
  {sc:0,t:'Welcome to Gear Up',b:'Her sports, her own plans, plus water, fuel and training — all in one app. She and mom see the same calendar on their own phones.',pts:['Five tabs along the bottom','Reopen this anytime with the ? button up top']},
- {sc:1,t:'1 · Add anything with +',b:'Tap the orange + button. Pick Sports + training or Personal, then the day and time.',pts:['Personal: school, work, church, appointments, hangouts, birthdays','Sports: pick the sport and type','Repeat weekly for things that happen every week']},
+ {sc:1,t:'1 · Add anything with +',b:'Tap the orange + button. Pick Sports + training or Personal, then the day and time.',pts:['Personal: school, work, church, hangouts — or make her own types on Calendar → Personal','Sports: pick the sport and type','Repeat weekly for things that happen every week']},
  {sc:2,t:'2 · Change a time',b:'Tap the event, then Edit time or details. Change Starts and Ends, then Save.',pts:['Ends moves with Starts so the length stays the same','Weekly practice moved? Pick “This one + the next weeks”','Only the box on the left checks it off']},
  {sc:3,t:'3 · Follow the Today board',b:'Today counts down to what’s next and lists what to do, when: water, meals, snacks, packing, stretching.',pts:['Check items off as she does them','Checked items won’t send a reminder','Personal plans show here too, with no fuel prompts']},
  {sc:4,t:'4 · Fuel the right way',b:'Tap the water buttons each time she finishes a bottle. The Fuel tab works backward from every start time.',pts:['Meal plan: type in each box, it saves by itself','Fuel Shop: star her favorite foods','Shopping: type an item and press Enter']},
@@ -571,6 +582,24 @@ function tourSeen(){try{return !!localStorage.getItem('gearup-tour-v2')}catch(e)
 function endTour(){tour=null;try{localStorage.setItem('gearup-tour-v2','1')}catch(e){}render()}
 
 /* ---------- render ---------- */
+/* Update only what changed, so taps don't rebuild the page: no jumping, no replayed animations, focus and scroll stay put. */
+function patch(el,html){const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
+function sameNode(a,b){return a.nodeType===b.nodeType&&a.nodeName===b.nodeName&&(a.nodeType!==1||((a.id||'')===(b.id||'')&&(a.dataset.a||'')===(b.dataset.a||'')))}
+function morphKids(from,to){const fc=[...from.childNodes],tc=[...to.childNodes];
+ tc.forEach((t,i)=>{const f=fc[i];
+  if(!f){from.appendChild(t);return}
+  if(!sameNode(f,t)){from.replaceChild(t,f);return}
+  if(f.nodeType===3||f.nodeType===8){if(f.nodeValue!==t.nodeValue)f.nodeValue=t.nodeValue;return}
+  morphEl(f,t)});
+ for(let i=tc.length;i<fc.length;i++)fc[i].remove()}
+function morphEl(f,t){
+ for(const a of [...f.attributes])if(!t.hasAttribute(a.name))f.removeAttribute(a.name);
+ for(const a of [...t.attributes])if(f.getAttribute(a.name)!==a.value)f.setAttribute(a.name,a.value);
+ const tag=f.nodeName;
+ if(tag==='TEXTAREA'){if(document.activeElement!==f&&f.value!==t.textContent)f.value=t.textContent;return}
+ morphKids(f,t);
+ if(tag==='INPUT'){if(f.type==='checkbox'||f.type==='radio')f.checked=t.hasAttribute('checked');else if(document.activeElement!==f){const v=t.getAttribute('value')||'';if(f.value!==v)f.value=v}}
+ else if(tag==='SELECT'&&document.activeElement!==f){const o=[...t.querySelectorAll('option')].find(o=>o.hasAttribute('selected'))||t.querySelector('option');if(o&&f.value!==o.value)f.value=o.value}}
 function render(){
  const root=document.getElementById('app');
  if(mode==='loading'){root.innerHTML='<div class="splash"><div class="box">'+LOGO+'<h1>Gear Up</h1><p>Loading…</p></div></div>';return}
@@ -580,7 +609,7 @@ function render(){
  const sub=(S.name?esc(S.name.split(' ')[0])+' · ':'')+'Softball · Rugby · Track';
  const nav=[['today','Today','today'],['calendar','Calendar','cal'],['fuel','Fuel','fuel'],['train','Train','train'],['setup','Setup','set']];
  const body={today:vToday,calendar:vCal,fuel:vFuel,train:vTrain,setup:vSetup}[tab]();
- root.innerHTML='<header><div class="hrow"><div class="brand">'+LOGO+'<div><h1>Gear Up</h1><small>'+sub+'</small></div></div><div class="row" style="gap:10px"><button class="help" data-a="tour" aria-label="Show the tutorial">?</button><span class="pill" id="sync"><i style="'+(LIVE?'':'background:rgb(255 255 255/.6)')+'"></i> '+esc(msg||(LIVE?'Synced':'This device'))+'</span></div></div></header><nav>'+nav.map(n=>'<a href="#'+n[0]+'" class="'+(tab===n[0]?'on':'')+'">'+ic(n[2])+n[1]+'</a>').join('')+'</nav><main>'+body+'</main>'+((tab==='today'||tab==='calendar')?'<button class="fab" data-a="add"'+(tab==='calendar'?' data-d="'+sel+'"':'')+' aria-label="Add event">+</button>':'')+'<div id="modal">'+(edit?form():openId?detail(openId):tour!=null?tourHTML():'')+'</div>';
+ patch(root,'<header><div class="hrow"><div class="brand">'+LOGO+'<div><h1>Gear Up</h1><small>'+sub+'</small></div></div><div class="row" style="gap:10px"><button class="help" data-a="tour" aria-label="Show the tutorial">?</button><span class="pill" id="sync"><i style="'+(LIVE?'':'background:rgb(255 255 255/.6)')+'"></i> '+esc(msg||(LIVE?'Synced':'This device'))+'</span></div></div></header><nav>'+nav.map(n=>'<a href="#'+n[0]+'" class="'+(tab===n[0]?'on':'')+'">'+ic(n[2])+n[1]+'</a>').join('')+'</nav><main>'+body+'</main>'+'<button class="fab" data-a="add"'+(tab==='calendar'?' data-d="'+sel+'"':'')+((tab==='today'||tab==='calendar')?'':' hidden')+' aria-label="Add event">+</button><div id="modal">'+(edit?form():openId?detail(openId):tour!=null?tourHTML():'')+'</div>');
 }
 addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.includes(t)){tab=t;render();try{scrollTo(0,0)}catch(e){}}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ymd(new Date())!==TODAY){TODAY=ymd(new Date());sel=TODAY;render()}});
@@ -603,7 +632,7 @@ root.addEventListener('click',async ev=>{
   case 'add':edit={sport:'rugby',type:'Practice',title:'',date:el.dataset.d||sel||TODAY,start:'16:00',dur:90,loc:'',notes:''};openId=null;return render();
   case 'edit':{const e=S.events.find(x=>x.id===el.dataset.id);if(e){edit={...e};openId=null;render()}return}
   case 'open':openId=el.dataset.id;return render();
-  case 'fgrp':readForm();if(k==='personal'){if(!isPersonal(edit)){edit.sport='personal';edit.type='School'}}else if(isPersonal(edit)){edit.sport='rugby';edit.type='Practice'}return render();
+  case 'fgrp':readForm();if(k==='personal'){if(!isPersonal(edit)){edit.sport='personal';edit.type=ptypes()[0]}}else if(isPersonal(edit)){edit.sport='rugby';edit.type='Practice'}return render();
   case 'fsp':case 'fty':readForm();edit[a==='fsp'?'sport':'type']=k;if(a==='fsp'&&k==='training'&&!P.WORKOUT_TYPES.includes(edit.type))edit.type='Weights';return render();
   case 'addwo':edit={sport:'training',type:'Weights',title:'',date:TODAY,start:'15:00',dur:60,loc:'',notes:''};openId=null;return render();
   case 'ftab':fuelTab=k;loadArmed=false;return render();
@@ -623,15 +652,17 @@ root.addEventListener('click',async ev=>{
      list=list.map(x=>ids.has(x.id)?{...x,title:e.title,sport:e.sport,type:e.type,start:e.start,dur:e.dur,loc:e.loc,notes:e.notes,sample:false,date:addD(x.date,sh)}:x)}
     list=list.map(x=>x.id===e.id?e:x)}
    else{const series=n>1?Math.random().toString(36).slice(2,9):null;for(let w=0;w<n;w++)list.push({...e,id:Math.random().toString(36).slice(2,9),date:addD(e.date,w*7),...(series?{series}:{})})}
-   sel=e.date;edit=null;return upd({events:list})}
+   const pt=ptypes();sel=e.date;edit=null;return upd(isPersonal(e)&&!pt.some(x=>x.toLowerCase()===e.type.toLowerCase())?{events:list,ptypes:[...pt,e.type]}:{events:list})}
   case 'fdel':{readForm();const o=S.events.find(x=>x.id===edit.id);const gone=new Set([edit.id,...(edit.apply==='all'&&o?siblings(o).map(x=>x.id):[])]);edit=null;return upd({events:S.events.filter(x=>!gone.has(x.id))})}
   case 'pick':{sel=el.dataset.d;const d=pd(sel);if(d.getMonth()!==mo.getMonth())mo=new Date(d.getFullYear(),d.getMonth(),1);return render()}
   case 'mo':mo=new Date(mo.getFullYear(),mo.getMonth()+Number(el.dataset.n),1);return render();
   case 'mday':mealDay=Number(el.dataset.n);return render();
   case 'tpl':return upd({['meals.'+el.dataset.n]:{...TPL[el.dataset.t]}});
   case 'tk':trainKind=k;return render();
+  case 'addptype':{const i=document.getElementById('newptype'),v=(i&&i.value||'').trim(),pt=ptypes();if(!v||pt.some(x=>x.toLowerCase()===v.toLowerCase()))return;return upd({ptypes:[...pt,v]})}
+  case 'rmptype':{const pt=ptypes();if(pt.length<2)return;return upd({ptypes:pt.filter(x=>x!==k)})}
   case 'tday':trainDate=el.dataset.d;trainKind=null;return render();
-  case 'addper':edit={sport:'personal',type:'Family',title:'',date:el.dataset.d||TODAY,start:'12:00',dur:60,loc:'',notes:''};openId=null;return render();
+  case 'addper':edit={sport:'personal',type:ptypes()[0],title:'',date:el.dataset.d||TODAY,start:'12:00',dur:60,loc:'',notes:''};openId=null;return render();
   case 'weekedit':weekEdit=!weekEdit;return render();
   case 'preset':return upd({week:{...(k==='in'?P.IN_WEEK:P.OFF_WEEK)}});
   case 'logwo':{const d=el.dataset.d||TODAY;return toggle(d,k,!done(d,k))}
@@ -658,7 +689,7 @@ root.addEventListener('change',ev=>{const el=ev.target,a=el.dataset.a;
  if(a==='set'){const k=el.dataset.k;return upd({[k]:k==='name'?el.value.trim():Number(el.value)},k!=='rest')}
 });
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!typing()&&!document.querySelector('.modal')){dirty=false;render()}},300));
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&(e.target.id==='newshop'||e.target.id==='newmem')){e.preventDefault();const b=document.querySelector(e.target.id==='newshop'?'[data-a=addshop]':'[data-a=addmem]');if(b)b.click();return}if(e.key==='Escape'&&(edit||openId))closeModal();if(tour!=null){if(e.key==='Escape')endTour();if(e.key==='ArrowRight'&&tour<TOUR.length-1){tour++;render()}if(e.key==='ArrowLeft'&&tour>0){tour--;render()}}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&['newshop','newmem','newptype'].includes(e.target.id)){e.preventDefault();const b=document.querySelector({newshop:'[data-a=addshop]',newmem:'[data-a=addmem]',newptype:'[data-a=addptype]'}[e.target.id]);if(b)b.click();return}if(e.key==='Escape'&&(edit||openId))closeModal();if(tour!=null){if(e.key==='Escape')endTour();if(e.key==='ArrowRight'&&tour<TOUR.length-1){tour++;render()}if(e.key==='ArrowLeft'&&tour>0){tour--;render()}}});
 
 /* ---------- start ---------- */
 if(LIVE){bootLive().catch(e=>{console.error(e);mode='signin';box='Could not reach Firebase. Check firebase-config.js.';render()})}
